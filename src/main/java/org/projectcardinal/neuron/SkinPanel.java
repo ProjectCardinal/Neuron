@@ -10,7 +10,7 @@ import net.minecraft.world.entity.player.PlayerModelPart;
 import org.projectcardinal.neuron.PlayerRig.Target;
 
 public final class SkinPanel extends RigScreen {
-    private float yaw = PlayerRig.YAW;
+    private final SkinRotation preview = new SkinRotation();
     private boolean turning;
     private Button mainHand;
 
@@ -59,9 +59,9 @@ public final class SkinPanel extends RigScreen {
         });
         updateHand();
         button("Back", left + w + 4, row(7), 42, false, this::onClose);
-        button("<", cx - 56, row(7), 24, false, () -> yaw -= 45);
-        button("Front", cx - 28, row(7), 56, false, () -> yaw = 0);
-        button(">", cx + 32, row(7), 24, false, () -> yaw += 45);
+        button("<", cx - 56, row(7), 24, false, () -> preview.turn(-45));
+        button("Front", cx - 28, row(7), 56, false, () -> preview.set(0));
+        button(">", cx + 32, row(7), 24, false, () -> preview.turn(45));
     }
 
     private void updateHand() {
@@ -77,7 +77,9 @@ public final class SkinPanel extends RigScreen {
         return "Main hand  " + (minecraft.options.mainHand().get() == HumanoidArm.RIGHT ? "Right" : "Left");
     }
 
-    @Override float rotation() { return yaw; }
+    @Override float rotation(Target target, boolean reducedMotion) {
+        return preview.sample(turning ? null : target, System.nanoTime(), reducedMotion);
+    }
     @Override int previewHeight() { return Math.min(super.previewHeight(), row(7) - 52); }
     @Override int previewTop() { return (row(7) + 40 - span) / 2; }
 
@@ -88,6 +90,7 @@ public final class SkinPanel extends RigScreen {
 
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
         if (event.isLeftMouse() && event.x() < left && event.y() >= 40 && event.y() < row(7)) {
+            preview.stop();
             turning = true;
             return true;
         }
@@ -96,7 +99,7 @@ public final class SkinPanel extends RigScreen {
 
     @Override public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
         if (!turning) return super.mouseDragged(event, dx, dy);
-        yaw = (float) (yaw + dx * 360 / span) % 360;
+        preview.turn((float) (dx * 360 / span));
         return true;
     }
 

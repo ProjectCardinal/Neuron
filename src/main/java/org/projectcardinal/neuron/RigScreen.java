@@ -40,7 +40,7 @@ abstract class RigScreen extends DeckScreen {
     int previewTop() { return (height - span) / 2 + 2; }
 
     PreviewMotion.Frame camera(Target target) { return PreviewMotion.Frame.PLAYER; }
-    float rotation() { return PlayerRig.YAW; }
+    float rotation(Target target, boolean reducedMotion) { return PlayerRig.YAW; }
 
     int row(int i) { return top + step * i; }
 
@@ -149,7 +149,8 @@ abstract class RigScreen extends DeckScreen {
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor g) {
-        double time = minecraft.options.screenEffectScale().get() == 0 ? 0 : System.nanoTime() / 1e9;
+        boolean reducedMotion = minecraft.options.screenEffectScale().get() == 0;
+        double time = reducedMotion ? 0 : System.nanoTime() / 1e9;
         AbstractWidget selected = null;
         for (var widget : links.keySet()) {
             if (widget.active && (minecraft.getLastInputType().isKeyboard() ? widget.isFocused()
@@ -159,7 +160,7 @@ abstract class RigScreen extends DeckScreen {
             }
         }
         Target target = links.get(selected);
-        rig.draw(g, time, camera(target), rotation());
+        rig.draw(g, time, camera(target), rotation(target, reducedMotion));
         g.nextStratum();
         g.centeredText(font, minecraft.getGameProfile().name(), cx, height - 17, WHITE);
         super.extractRenderState(g);
