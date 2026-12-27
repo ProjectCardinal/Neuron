@@ -107,7 +107,7 @@ object ScenePlayer {
         ClientTickEvents.END_CLIENT_TICK.register(ScenePlayer::tick)
     }
 
-    private fun verified(listener: ClientPacketListener?): Boolean =
+    internal fun verified(listener: ClientPacketListener?): Boolean =
         ((listener as? ServerAccess)?.neuronServer() as? Gateway)?.verified() == true
 
     @JvmStatic

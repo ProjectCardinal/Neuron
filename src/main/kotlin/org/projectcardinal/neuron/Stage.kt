@@ -1,0 +1,156 @@
+package org.projectcardinal.neuron
+
+import com.google.gson.JsonObject
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry
+import net.minecraft.client.Minecraft
+import net.minecraft.client.multiplayer.ClientLevel
+import net.minecraft.network.FriendlyByteBuf
+import net.minecraft.network.codec.StreamCodec
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload
+import net.minecraft.resources.Identifier
+import net.minecraft.world.phys.Vec3
+
+internal fun asset(id: String) = Identifier.fromNamespaceAndPath("projectcardinal", id)
+
+object Stage {
+    data class Message(val bytes: ByteArray) : CustomPacketPayload {
+        override fun type() = STAGE
+    }
+    data class Action(val bytes: ByteArray) : CustomPacketPayload {
+        override fun type() = ACTION
+    }
+    val STAGE = CustomPacketPayload.Type<Message>(asset("stage"))
+    val ACTION = CustomPacketPayload.Type<Action>(asset("action"))
+    internal var data: StageData? = null
+        private set
+    internal var env = StageData.EMPTY
+        private set
+    private var owner: ClientLevel? = null
+    var age = 0
+        private set
+    private var skipped = false
+    private var lastAction = -10
+    var errors = 0
+        private set
+    var status = "Waiting for a floor"
+        private set
+    val lockAllowed get() = data?.root?.int("lock") == 1
+    val filming get() = !skipped && age <= (data?.camera?.lastOrNull()?.int("tick") ?: -1)
+    val root get() = data?.root ?: StageData.EMPTY
+    var subtitle = ""
+        private set
+    var fade = 0
+        private set
+
+    private fun read(buf: FriendlyByteBuf, limit: Int): ByteArray {
+        require(buf.readableBytes() in 1..limit)
+        return ByteArray(buf.readableBytes()).also { buf.readBytes(it) }
+    }
+
+    fun register() {
+        PayloadTypeRegistry.clientboundPlay().register(STAGE, StreamCodec.of(
+            { b, s -> b.writeBytes(s.bytes) }, { b -> Message(read(b, StageData.MAX)) }
+        ))
+        PayloadTypeRegistry.serverboundPlay().register(ACTION, StreamCodec.of(
+            { b, s -> b.writeBytes(s.bytes) }, { b -> Action(read(b, 256)) }
+        ))
+        ClientPlayNetworking.registerGlobalReceiver(STAGE) { packet, context ->
+            val mc = context.client()
+            val level = mc.level ?: return@registerGlobalReceiver
+            if (context.player() !== mc.player || !ScenePlayer.verified(mc.connection)) return@registerGlobalReceiver
+            val update = try { StageData.decode(packet.bytes) } catch (_: Exception) {
+                errors++
+                status = "Rejected invalid scene"
+                return@registerGlobalReceiver
+            }
+            if (update.world != level.dimension().identifier().toString() ||
+                (owner === level && update.revision <= (data?.revision ?: 0))) return@registerGlobalReceiver
+            reset()
+            owner = level
+            data = update
+            status = "Revision " + update.revision
+            skipped = !PlayOptions.movies || reduced(mc)
+            if (root.int("choose") == 1 || root.str("open").isNotEmpty()) Play.pending = true
+        }
+    }
+
+    fun reduced(mc: Minecraft) = mc.options.screenEffectScale().get() == 0.0
+
+    fun send(name: String): Boolean {
+        val stage = data ?: return false
+        val mc = Minecraft.getInstance()
+        if (owner !== mc.level || !ScenePlayer.verified(mc.connection) || !ClientPlayNetworking.canSend(ACTION) ||
+            age - lastAction < 4 || !name.matches(Regex("[a-z0-9_-]{1,64}"))) return false
+        val out = JsonObject()
+        out.addProperty("revision",stage.revision)
+        out.addProperty("action",name)
+        ClientPlayNetworking.send(Action(out.toString().toByteArray()))
+        lastAction = age
+        return true
+    }
+
+    fun reset() {
+        Projections.clear(owner)
+        Soundscape.clear()
+        owner = null
+        data = null
+        env = StageData.EMPTY
+        age = 0
+        lastAction = -10
+        subtitle = ""
+        fade = 0
+        status = "Waiting for a floor"
+        TargetLock.clear()
+        Play.pending = false
+    }
+
+    fun skip(): Boolean {
+        if (!filming) return false
+        skipped = true
+        subtitle = ""
+        fade = 0
+        return true
+    }
+
+    fun tick(mc: Minecraft) {
+        val stage = data ?: return
+        if (mc.isPaused) return
+        val p = mc.player
+        if (p == null || mc.level !== owner || !ScenePlayer.verified(mc.connection)) return reset()
+        val area = stage.environment(p.x,p.y,p.z)
+        if (area !== env) {
+            env = area
+            Soundscape.start(area)
+        }
+        if (reduced(mc) || !PlayOptions.movies || !p.isAlive) skip()
+        if (filming) {
+            val frames = stage.camera
+            val current = frames.lastOrNull { it.int("tick") <= age }
+            subtitle = current?.str("line", 144).orEmpty()
+            if (current?.int("tick") == age) Soundscape.cue(current.str("sound"))
+            fade = ((10 - minOf(age,frames.last().int("tick")-age)).coerceAtLeast(0) * 22)
+        } else { subtitle = ""; fade = 0 }
+        Projections.tick(mc,stage,age)
+        Soundscape.tick(mc,age)
+        age++
+    }
+
+    @JvmStatic fun camera(partial: Float): DoubleArray? {
+        val mc = Minecraft.getInstance()
+        val p = mc.player ?: return null
+        if (!filming || reduced(mc) || p.level() !== owner) return null
+        val frames = data?.camera ?: return null
+        val t = age + partial
+        val a = frames.lastOrNull { it.int("tick") <= t } ?: return null
+        val b = frames.firstOrNull { it.int("tick") > t } ?: a
+        val u = ((t - a.int("tick")) / maxOf(1,b.int("tick")-a.int("tick"))).coerceIn(0f,1f)
+        val start = a.xyz("at")
+        val end = b.xyz("at")
+        val position = Vec3(start[0],start[1],start[2]).lerp(Vec3(end[0],end[1],end[2]),u.toDouble())
+        if (p.distanceToSqr(position) > 32 * 32) return null
+        return doubleArrayOf(position.x, position.y, position.z,
+            Math.IEEEremainder(a.number("yaw"),360.0) + Math.IEEEremainder(b.number("yaw")%360-a.number("yaw")%360,360.0)*u,
+            (a.number("pitch")*(1-u)+b.number("pitch")*u).coerceIn(-90.0,90.0))
+    }
+}

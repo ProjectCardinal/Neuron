@@ -2,6 +2,9 @@ package org.projectcardinal.neuron
 
 import com.mojang.blaze3d.platform.InputConstants
 import java.io.IOException
+import java.nio.ByteBuffer
+import com.mojang.blaze3d.platform.NativeImage
+import net.minecraft.client.gui.screens.FaviconTexture
 import java.security.GeneralSecurityException
 import net.minecraft.SharedConstants
 import net.minecraft.client.gui.GuiGraphicsExtractor
@@ -26,6 +29,8 @@ class ServersScreen : DeckScreen("CARTRIDGES") {
     private var error: String? = null
     private lateinit var status: NetworkStatus
     private var probe: ServerStatusPinger? = null
+    private var cover: FaviconTexture? = null
+    private var announcement = ""
     private var probeTicks = 0
     private var from = 0.0
     private var slideStart = 0L
@@ -122,7 +127,25 @@ class ServersScreen : DeckScreen("CARTRIDGES") {
         updateControls()
     }
 
+    private fun artwork(server: ServerData) {
+        val bytes = server.iconBytes ?: return
+        if (bytes.size !in 24..65536) return
+        val header = ByteBuffer.wrap(bytes)
+        if (header.getInt(16)!=64 || header.getInt(20)!=64) return
+        try {
+            val texture = FaviconTexture.forServer(minecraft.textureManager,server.ip)
+            texture.upload(NativeImage.read(bytes))
+            cover?.close()
+            cover = texture
+        } catch (_: IOException) {
+            // The pixel PCO label remains available for malformed or missing icons.
+        }
+    }
+
     private fun resetProbe() {
+        cover?.close()
+        cover = null
+        announcement = ""
         probe?.removeAll()
         probe = null
         probeTicks = 0
@@ -149,7 +172,11 @@ class ServersScreen : DeckScreen("CARTRIDGES") {
                         data,
                         {},
                         { minecraft.execute({
-                            if (probe === request) status = NetworkStatus.advertised(entry, data.version.string, data.protocol == SharedConstants.getProtocolVersion())
+                            if (probe === request) {
+                                status = NetworkStatus.advertised(entry,data.version.string,data.protocol == SharedConstants.getProtocolVersion())
+                                announcement = data.motd?.string?.lineSequence()?.firstOrNull()?.take(90).orEmpty()
+                                artwork(data)
+                            }
                         }) },
                         transport
                     )
@@ -229,7 +256,7 @@ class ServersScreen : DeckScreen("CARTRIDGES") {
             val x = cx + dx * spacing()
             val scale = size() * (0.65f + 0.35f * focus)
             val rotation = (if (animate || dx == 0f) yaw - dx * 0.78 else -dx * 0.62)
-            Cartridge.draw(g, x, centerY(), scale, rotation, i, focus)
+            Cartridge.draw(g, x, centerY(), scale, rotation, i, focus, if (i==selected) cover?.textureLocation() else null)
             if (Math.abs(dx) >= 0.95 && !entries.isEmpty()) {
                 val name = font.plainSubstrByWidth(entries[i].label, ((spacing() * 0.76)).toInt())
                 g.centeredText(font, name, Math.round(x), Math.round(centerY() + scale * 67), theme().muted)
@@ -251,6 +278,7 @@ class ServersScreen : DeckScreen("CARTRIDGES") {
                 else -> status.color
             }
             g.centeredText(font, status.label, cx, 12, color)
+            if (announcement.isNotBlank()) g.centeredText(font,font.plainSubstrByWidth(announcement,width-32),cx,32,theme().muted)
             g.text(font, count, width - 16 - font.width(count), 12, theme().accent, false)
             g.centeredText(font, current().label, cx, height - 76, theme().text)
             g.centeredText(font, font.plainSubstrByWidth(current().address(), width - 40), cx, height - 63, theme().muted)

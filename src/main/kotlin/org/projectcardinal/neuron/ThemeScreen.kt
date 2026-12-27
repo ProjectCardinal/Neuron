@@ -102,8 +102,11 @@ class ThemeScreen(private val parent: Screen?) : DeckScreen("Choose your theme")
                 }
             }
             if (hot) g.outline(x - 2, top - 2, w + 4, cardHeight + 4, option.text)
-            g.centeredText(font, option.label, cx, bottom - 38, option.text)
-            g.centeredText(font, option.description, cx, bottom - 25, option.muted)
+            val scale = minOf(1f, (w - 4f) / maxOf(font.width(option.label), font.width(option.description)))
+            g.pose().pushMatrix().translate(cx.toFloat(), (bottom - 38).toFloat()).scale(scale)
+            g.centeredText(font, option.label, 0, 0, option.text)
+            g.centeredText(font, option.description, 0, 13, option.muted)
+            g.pose().popMatrix()
             g.fill(cx - 17, bottom - 10, cx - 7, bottom - 7, option.secondary)
             g.fill(cx - 5, bottom - 10, cx + 5, bottom - 7, option.accent)
             g.fill(cx + 7, bottom - 10, cx + 17, bottom - 7, option.light)

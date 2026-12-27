@@ -75,6 +75,14 @@ enum class Theme(
         0xffff5394.toInt(),
         0xffff7958.toInt(),
         0xffffda88.toInt()
+    ),
+    ORCHID(
+        "Orchid",
+        "Pink mist",
+        0xff53153f.toInt(), 0xff210c53.toInt(), 0xff301440.toInt(),
+        0xff602469.toInt(), 0xff983ce9.toInt(), 0xffe5aacd.toInt(),
+        0xfffff1fc.toInt(), 0xffff78cc.toInt(), 0xffa470ff.toInt(),
+        0xffef45e6.toInt(), 0xffffbcdf.toInt()
     );
 
     // The original cyan flight encodes brightness in green and white highlights in red.

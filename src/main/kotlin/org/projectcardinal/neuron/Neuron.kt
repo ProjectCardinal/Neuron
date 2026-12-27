@@ -38,12 +38,14 @@ class Neuron : ClientModInitializer {
     override fun onInitializeClient() {
         ThemePreference.CLIENT.load(FabricLoader.getInstance().getConfigDir())
         ScenePlayer.register()
+        Play.register()
         PayloadTypeRegistry.clientboundConfiguration().register(Frame.TYPE, Frame.CODEC)
         PayloadTypeRegistry.serverboundConfiguration().register(Frame.TYPE, Frame.CODEC)
         PayloadTypeRegistry.serverboundConfiguration().register(ModReport.TYPE, ModReport.CODEC)
         ClientConfigurationConnectionEvents.INIT.register { listener, client ->
-            client.execute(ScenePlayer::reset)
+            client.execute { ScenePlayer.reset(); Stage.reset() }
             val server = (listener as ServerAccess).neuronServer() as? Gateway ?: return@register
+            ConnectionState.last = "Authenticating"
             server.link = Link(server.entry, client.user.profileId, DeckScreen.FILE)
         }
         ClientConfigurationNetworking.registerGlobalReceiver(Frame.TYPE) { frame, context ->
@@ -109,6 +111,7 @@ class Neuron : ClientModInitializer {
                     return
                 }
                 if (link.accept(packet)) {
+                    ConnectionState.last = "Checking mods"
                     server.entry = link.entry()
                     for (report in ModReport.collect()) sender.sendPacket(report)
                     return

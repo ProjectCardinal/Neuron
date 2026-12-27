@@ -16,7 +16,15 @@ object ThemeArt {
             val sy = (i * 13 + i * i) % (horizon - 8)
             g.fill(sx, sy, sx + 1, sy + 1, Theme.alpha(t.light, 72 + i * 71 % 180))
         }
-        if (t == Theme.NEON_GREEN) {
+        if (t == Theme.ORCHID) {
+            // Four ribbons meet above the horizon.
+            for (i in 0 until w) for (wave in 0..3) {
+                val line = (horizon * (.48 + wave * .07 + .18 * kotlin.math.sin(i * .075 + wave * .56))).toInt()
+                val color = if (wave % 2 == 0) t.accent else t.secondary
+                g.fillGradient(i, line - 10, i + 1, line, Theme.alpha(color, 0), color)
+                g.fill(i, line, i + 1, line + 1, t.light)
+            }
+        } else if (t == Theme.NEON_GREEN) {
             city(g, t, w, horizon)
         } else {
             val r = Math.min(w / 4, h / 5)

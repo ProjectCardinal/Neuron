@@ -31,7 +31,8 @@ object Cartridge {
         scale: Float,
         yaw: Double,
         index: Int,
-        focus: Float
+        focus: Float,
+        artwork: Identifier? = null
     ) {
         val colors = ThemePreference.theme()
         val accent = (if (colors == Theme.NEURON) ACCENTS[index % ACCENTS.size] else when (index % 3) {
@@ -60,6 +61,12 @@ object Cartridge {
         if (Math.abs(c) > 0.001) {
             g.pose().pushMatrix().mul(Matrix3x2f(front * c, -front * s * TILT, 0f, DOWN, 8 * front * s, 8 * front * c * TILT)).translate(-44f, -45f)
             face(g, accent, c < 0)
+            if (artwork != null && c > 0) {
+                g.fill(10,20,78,70,colors.top)
+                g.blit(GuiPipeline.TEXTURED,artwork,19,20,0f,0f,50,50,50,50)
+                g.fill(10,20,13,70,accent)
+                g.fill(75,20,78,70,accent)
+            }
             val shade = ((92 * (1 - focus) + 65 * (1 - Math.abs(c)))).toInt()
             g.fill(0, 0, 88, 90, Theme.alpha(colors.top, shade))
             g.pose().popMatrix()

@@ -4,6 +4,7 @@ import net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.ClientboundResourcePackPushPacket;
 import org.projectcardinal.neuron.Gateway;
+import org.projectcardinal.neuron.ConnectionState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -17,6 +18,8 @@ abstract class PackMixin {
         if (!(access.neuronServer() instanceof Gateway server) || !server.allowsPack(offer.url(), offer.hash())) {
             ci.cancel();
             access.neuronConnection().disconnect(Component.literal("Unverified server or invalid resource pack offer."));
+        } else {
+            ConnectionState.INSTANCE.offer(offer.id(), offer.hash());
         }
     }
 

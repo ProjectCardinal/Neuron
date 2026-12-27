@@ -20,7 +20,11 @@ data class ModReport(val bytes: ByteArray) : CustomPacketPayload {
         )
         @JvmField val CODEC: StreamCodec<FriendlyByteBuf, ModReport> = StreamCodec.of(
             { buf, report -> buf.writeBytes(report.bytes) },
-            { throw IllegalArgumentException("Serverbound only") }
+            { buf ->
+                // The integrated floor fixture uses the same serverbound registry as the client.
+                require(buf.readableBytes() in 7..30_000) { "Invalid mod frame size" }
+                ModReport(ByteArray(buf.readableBytes()).also { buf.readBytes(it) })
+            }
         )
 
         @JvmStatic

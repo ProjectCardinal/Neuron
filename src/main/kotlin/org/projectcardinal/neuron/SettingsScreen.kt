@@ -42,8 +42,11 @@ class SettingsScreen @JvmOverloads constructor(parent: Screen, private val more:
             }
             nav(4, "Online", Target.HEAD) { gui.setScreen(OnlineOptionsScreen(this, options)) }
             nav(5, "Telemetry", Target.HEAD) { gui.setScreen(TelemetryInfoScreen(this, options)) }.active = minecraft.allowsTelemetry()
-            nav(6, "Credits", Target.HEAD) { gui.setScreen(CreditsAndAttributionScreen(this)) }
-            button("Back", left, row(7), panelWidth, false, this::onClose)
+            val half = (panelWidth - 4) / 2
+            button("Credits",left,row(6),half,false) { gui.setScreen(CreditsAndAttributionScreen(this)) }
+            link(button("Play",left+half+4,row(6),half,true) { gui.setScreen(PlaySettings(this)) },Target.HAND)
+            button("Downloads",left,row(7),half,false) { gui.setScreen(CacheScreen(this)) }.active = minecraft.level == null
+            button("Back",left+half+4,row(7),half,false,this::onClose)
         }
     }
 

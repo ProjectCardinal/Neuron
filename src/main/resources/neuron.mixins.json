@@ -2,6 +2,24 @@
   "required": true,
   "package": "org.projectcardinal.neuron.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": ["ServerAccess", "MenuMixin", "SodiumMenuMixin", "QuickPlayMixin", "ConnectMixin", "ConfigurationMixin", "PackMixin", "AtmosphereMixin", "PreviewMixin", "OptionsParent"],
-  "injectors": { "defaultRequire": 1 }
+  "client": [
+    "ServerAccess",
+    "MenuMixin",
+    "SodiumMenuMixin",
+    "QuickPlayMixin",
+    "ConnectMixin",
+    "ConfigurationMixin",
+    "PackMixin",
+    "AtmosphereMixin",
+    "PreviewMixin",
+    "OptionsParent",
+    "CameraMixin",
+    "SkyMixin",
+    "FogMixin",
+    "WeatherMixin",
+    "LoadingMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }
