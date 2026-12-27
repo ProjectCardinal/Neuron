@@ -23,10 +23,15 @@ object Stage {
     data class Progress(val bytes: ByteArray) : CustomPacketPayload {
         override fun type() = MASTERY
     }
+    data class Status(val bytes: ByteArray) : CustomPacketPayload {
+        override fun type() = VITALS
+    }
+    val VITALS = CustomPacketPayload.Type<Status>(asset("vitals"))
     val MASTERY = CustomPacketPayload.Type<Progress>(asset("mastery"))
     var mastery: Mastery? = null
         private set
     fun disconnect() {
+        StatusOverlay.reset()
         mastery = null
         reset()
     }
@@ -59,6 +64,19 @@ object Stage {
     }
 
     fun register() {
+        PayloadTypeRegistry.clientboundPlay().register(VITALS, StreamCodec.of(
+            { b, s -> b.writeBytes(s.bytes) }, { b -> Status(read(b,VitalState.MAX)) }
+        ))
+        ClientPlayNetworking.registerGlobalReceiver(VITALS) { packet, context ->
+            val mc=context.client()
+            val level=mc.level ?: return@registerGlobalReceiver
+            if (context.player() !== mc.player || !ScenePlayer.verified(mc.connection)) return@registerGlobalReceiver
+            val data=try { VitalState.decode(packet.bytes) } catch (_: Exception) {
+                errors++
+                return@registerGlobalReceiver
+            }
+            StatusOverlay.apply(level,data)
+        }
         PayloadTypeRegistry.clientboundPlay().register(MASTERY, StreamCodec.of(
             { b, s -> b.writeBytes(s.bytes) }, { b -> Progress(read(b, Mastery.MAX)) }
         ))

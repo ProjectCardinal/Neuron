@@ -58,6 +58,39 @@ class PlayTest {
         }
     }
 
+    @Test fun graphRejectsBrokenEdgesAndCycles() {
+        fun readGraph(parent:String) = Mastery.decode("""{"v":2,"sequence":3,"trees":[
+          {"id":"sword","name":"Sword","level":2,"xp":20,"nodes":[
+            {"id":"a","name":"Start","x":0,"y":0,"at":0,"unlocked":true,"requires":[$parent]},
+            {"id":"b","name":"Next","x":1,"y":1,"at":3,"unlocked":false,"requires":["a"]}
+          ]}]}""".toByteArray())
+        assertEquals("a",readGraph("").trees.first().byId.getValue("b").requires.single())
+        for (id in listOf("b","missing"))
+            assertThrows(IllegalArgumentException::class.java) { readGraph("\"$id\"") }
+    }
+
+    @Test fun smoothGaugeReversesWithoutJumpingAndUsesExactThresholds() {
+        val bar=Gauge(1.0)
+        assertEquals(1.0,bar.sample(0.0,0,false))
+        assertEquals(.5,bar.sample(1.0,185,false))
+        assertEquals(.5,bar.sample(1.0,185,false))
+        assertEquals(1.0,bar.sample(1.0,675,false))
+        assertEquals(.1,bar.sample(.1,676,true))
+        assertNotEquals(Gauge.color(.5001),Gauge.color(.5))
+        assertNotEquals(Gauge.color(.2001),Gauge.color(.2))
+        assertEquals("06:00",Gauge.time(0))
+        assertEquals("00:00",Gauge.time(18000))
+        assertEquals("23:59",Gauge.time(17999))
+    }
+
+    @Test fun vitalsSupportNumericAndFractionalPartyHealth() {
+        val json="""{"v":1,"hp":3595,"maxHp":4000,"level":16,"party":[{"name":"Fern","hp":0.5}]}"""
+        val status=VitalState.decode(json.toByteArray())
+        assertEquals(.5,status.party!!.first().health.part)
+        assertEquals(3595.0,status.self!!.hp)
+        assertThrows(IllegalArgumentException::class.java) { VitalState.decode(json.replace("4000","0").toByteArray()) }
+    }
+
     @Test fun untrustedPayloadsAreBounded() {
         for (invalid in listOf(
             """"environment":{"shader":"../../outside"}""",

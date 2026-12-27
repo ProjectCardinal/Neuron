@@ -38,6 +38,7 @@ class HudEditor(private val parent: Screen) : DeckScreen("HUD LAYOUT") {
             val y = if (name in PlayOptions.layout) b[1]+46 else when(name) {
                 "Target" -> height-95
                 "Skills" -> height-59
+                "Clock" -> height-78
                 else -> b[1]+46
             }
             val box=Box(b[0],y,b[2],b[3])

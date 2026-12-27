@@ -57,6 +57,7 @@ object Play {
 
     private fun tick(mc: Minecraft) {
         Stage.tick(mc)
+        StatusOverlay.tick()
         DualSense.tick(mc)
         val p = mc.player ?: return
         if (mc.gui.screen() != null || !ScenePlayer.verified(mc.connection)) return
@@ -77,7 +78,7 @@ object Play {
     private fun draw(g: GuiGraphicsExtractor) {
         val mc = Minecraft.getInstance()
         val p = mc.player ?: return
-        if (!ScenePlayer.verified(mc.connection) || mc.gui.screen() is SystemPanel) return
+        if (!ScenePlayer.verified(mc.connection) || mc.gui.screen() is SystemPanel || mc.gui.screen() is SkillMap) return
         val w = g.guiWidth()
         val h = g.guiHeight()
         val f = mc.font
@@ -98,37 +99,8 @@ object Play {
             g.fill(x,y,x+size,y+3,c.border)
             g.fill(x,y,x+(size*part.coerceIn(0f,1f)).toInt(),y+3,tint)
         }
-        val scale = minOf(PlayOptions.scale / 100f,w/340f)
         val compact = PlayOptions.compact
-        if ("Vitals" !in PlayOptions.hidden) {
-            val pos=PlayOptions.box("Vitals",w,h)
-            g.pose().pushMatrix().translate(pos[0].toFloat(),pos[1].toFloat()).scale(scale)
-            val height = if (compact) 30 else 64
-            g.fillGradient(0,0,132,height,Theme.alpha(c.top,235),Theme.alpha(c.panel,205))
-            g.fill(0,0,2,height,c.accent)
-            g.text(f,f.plainSubstrByWidth(p.name.string,76),7,5,c.text,false)
-            g.text(f,"Lv "+p.experienceLevel,94,5,c.accent,false)
-            bar(7,17,118,p.health/p.maxHealth,c.accent)
-            bar(7,23,118,r.number("stamina",p.foodData.foodLevel/20.0).toFloat(),c.secondary)
-            if (!compact) {
-                bar(7,29,118,p.experienceProgress,c.light)
-                val location = r.str("floor").ifBlank { "ProjectCardinal" }
-                g.text(f,f.plainSubstrByWidth(location,118),7,38,c.text,false)
-                val state = when {
-                    r.int("safe")==1 -> "Safe zone"
-                    r.int("combat")==1 || p.hurtTime>0 -> "Combat"
-                    else -> r.str("title").ifBlank { "System" }
-                }
-                g.text(f,f.plainSubstrByWidth(state,86),7,51,c.muted,false)
-                g.text(f,"[ "+menu.translatedKeyMessage.string+" ]",100,51,c.accent,false)
-                r.rows("party",8).take(4).forEachIndexed { i,row ->
-                    val y = 68+i*15
-                    g.text(f,f.plainSubstrByWidth(row.str("name"),108),6,y,c.text)
-                    bar(6,y+10,108,row.number("hp").toFloat(),c.accent)
-                }
-            }
-            g.pose().popMatrix()
-        }
+        StatusOverlay.draw(g,p)
         val mob = TargetLock.target
         if (mob != null && "Target" !in PlayOptions.hidden) {
             val (x,y) = PlayOptions.box("Target",w,h)

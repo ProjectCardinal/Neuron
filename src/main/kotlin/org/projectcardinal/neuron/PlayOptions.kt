@@ -25,7 +25,7 @@ object PlayOptions {
     var right = prefs.getProperty("right") == "true"
     var scale = option("scale",100,125).coerceAtLeast(75)
     var compact = prefs.getProperty("compact") == "true"
-    val parts = listOf("Vitals","Objective","Target","Skills")
+    val parts = listOf("Vitals","Objective","Target","Skills","Clock")
     val layout = mutableMapOf<String,Pair<Int,Int>>()
     val hidden = parts.filterNot(::flag).toMutableSet()
     init {
@@ -33,9 +33,10 @@ object PlayOptions {
             layout[name] = option(name+"X",0,1000) to option(name+"Y",0,1000)
     }
     fun box(name: String, w: Int, h: Int): IntArray {
-        val factor = minOf(scale / 100f,w/340f)
+        val factor = minOf(scale / 100f,w/355f)
         val (bw,bh) = when(name) {
-            "Vitals" -> (132*factor).toInt() to ((if(compact) 30 else 64)*factor).toInt()
+            "Vitals" -> (186*factor).toInt() to (30*factor).toInt()
+            "Clock" -> 44 to 14
             "Objective" -> 124 to 24
             "Target" -> 96 to 18
             else -> 180 to 16
@@ -43,6 +44,7 @@ object PlayOptions {
         val left = if (right) w-bw-8 else 8
         val default = when(name) {
             "Vitals" -> left to 8
+            "Clock" -> 8 to h-22
             "Objective" -> (if (right) 8 else w-bw-8) to (h*32/100)
             "Target" -> (w-bw)/2 to h/2-42
             else -> (w-bw)/2 to h-67

@@ -123,6 +123,8 @@ object DualSense {
         if (screen != null) {
             release()
             val key = when {
+                screen is SkillMap && tap(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) -> InputConstants.KEY_Q
+                screen is SkillMap && tap(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) -> InputConstants.KEY_E
                 tap(SDL_GAMEPAD_BUTTON_DPAD_UP) -> InputConstants.KEY_UP
                 tap(SDL_GAMEPAD_BUTTON_DPAD_DOWN) -> InputConstants.KEY_DOWN
                 tap(SDL_GAMEPAD_BUTTON_DPAD_LEFT) -> InputConstants.KEY_LEFT

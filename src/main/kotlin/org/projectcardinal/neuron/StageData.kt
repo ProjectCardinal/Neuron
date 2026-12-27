@@ -100,7 +100,7 @@ internal data class StageData(
                     if (it.has("action")) it.id("action")
                 }
             }
-            root.rows("party",8).forEach { it.str("name"); it.number("hp") }
+            root.rows("party",8).forEach { it.str("name"); it.number("hp"); it.number("maxHp",1.0) }
             root.rows("skills",8).forEach { it.id("id"); it.str("name"); it.number("cooldown") }
             for (key in listOf("lock","combat","stamina","safe","shake")) root.number(key)
             for (key in listOf("title","floor","quest","open","notice","trail","impact")) root.str(key)
