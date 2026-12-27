@@ -23,13 +23,29 @@ class SkillProjectionTest {
             val seen=mutableListOf<SkillProjection.Anchor>()
             for (n in withUniques) {
                 val a=view.anchor(n)
-                if (n.unique) assertNull(a.joint) else assertEquals(base.anchor(n),a)
+                if (!n.unique) assertEquals(base.anchor(n),a)
                 assertTrue(abs(a.x)+11<=width*.5)
                 assertTrue(abs(a.y)+11<=height*.5)
                 assertTrue(seen.none { hypot(it.x-a.x,it.y-a.y)<22 })
                 seen.add(a)
             }
-            assertEquals(6,seen.count { it.joint!=null })
+            assertEquals(-base.halfLength,base.anchor(nodes.first()).y)
+            assertEquals(base.halfLength,base.anchor(nodes.last()).y)
+        }
+    }
+
+    @Test fun oneBonePerTreeEvenAtProtocolLimit() {
+        val ids=listOf("sword","archery","claymore")+(1..13).map { "custom"+it }
+        val mapped=SkillBone.assign(ids)
+        assertEquals(mapped,SkillBone.assign(ids.reversed()))
+        assertEquals(16,mapped.values.toSet().size)
+        assertEquals("Right humerus",mapped.getValue("sword").label)
+        for(bone in mapped.values) {
+            assertEquals(0,bone.route.first().x)
+            val body=SkeletonAtlas.Pose(.52,140.0,-60.0,.67)
+            val line=bone.project(body)
+            assertEquals(0.0,line.distance(line.a.mix(line.b,.8)),.001)
+            assertTrue(line.distance(SkillBone.XY(500.0,500.0))>7)
         }
     }
 
