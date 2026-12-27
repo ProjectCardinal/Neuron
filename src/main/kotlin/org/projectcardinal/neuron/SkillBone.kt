@@ -28,27 +28,19 @@ internal data class SkillBone(
     }
     companion object {
         private val slots=buildList {
-            for (s in listOf(-1,1)) {
-                fun p(x:Int,y:Int,z:Int=0)=Point(s*x,y,z)
-                val neck=p(0,82,-17)
-                val shoulder=p(64,94)
-                val elbow=p(102,157,4)
-                val lumbar=p(0,210,-12)
-                val hip=p(46,261,2)
-                val knee=p(58,354,9)
-                val arm=listOf(neck,p(32,82,12),shoulder)
-                val leg=listOf(lumbar,p(34,251,6),hip)
-                fun bone(name:String,root:String,path:List<Point>,end:Point) {
-                    add(SkillBone((if(s<0) "Right " else "Left ")+name,root,path,end))
+            for (side in SkeletonAtlas.sides) with(side) {
+                fun bone(name:String,root:String,index:Int,vararg path:Point) {
+                    val label=(if(sign<0) "Right " else "Left ")+name
+                    add(SkillBone(label,root,listOf(SkeletonAtlas.vertebra(index))+path.dropLast(1),path.last()))
                 }
-                bone("humerus","C5",arm,elbow)
-                bone("radius","C6",listOf(p(0,90,-20),shoulder,elbow,p(109,161,8)),p(151,210,23))
-                bone("femur","L2",leg,knee)
-                bone("tibia","L4",listOf(p(0,226,-14),hip,knee,p(57,367,8)),p(72,474,-5))
-                bone("clavicle","C4",listOf(p(0,74,-17),p(1,90,24)),p(52,84,-3))
-                bone("scapula","T2",listOf(p(0,114,-19),p(27,93,-26)),p(34,129,-21))
-                bone("ulna","C7",listOf(p(0,98,-20),shoulder,p(101,164,3)),p(144,215,22))
-                bone("fibula","L5",listOf(p(0,234,-14),hip,knee,p(66,368,3)),p(80,472,-4))
+                bone("humerus","C5",4,acromion,shoulder,elbow)
+                bone("radius","C6",5,acromion,shoulder,elbow,radialHead,radius)
+                bone("femur","L2",20,pelvis,hip,knee)
+                bone("tibia","L4",22,pelvis,hip,knee,tibia,ankle)
+                bone("clavicle","C4",3,collar,acromion)
+                bone("scapula","T2",8,blade,lowerBlade)
+                bone("ulna","C7",6,acromion,shoulder,elbow,ulna,ulnarWrist)
+                bone("fibula","L5",23,pelvis,hip,knee,fibula,outerAnkle)
             }
         }
         private val preferred=mapOf("sword" to slots[0],"archery" to slots[9],"claymore" to slots[2])

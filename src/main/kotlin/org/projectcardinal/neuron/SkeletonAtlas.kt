@@ -8,93 +8,121 @@ import kotlin.math.*
 internal object SkeletonAtlas {
     data class Point(val x: Int, val y: Int, val z: Int = 0)
     private data class Stroke(val a: Point, val b: Point, val width: Int, val shade: Int)
+    /** Landmarks shared by the renderer, spine routes and bone picking. */
+    class Side(val sign: Int) {
+        fun p(x:Int,y:Int,z:Int=0)=Point(x*sign,y,z)
+        val shoulder=p(53,94)
+        val elbow=p(56,171,-5)
+        val radialHead=p(61,176,-2)
+        val radius=p(69,242,7)
+        val ulna=p(54,175,-5)
+        val ulnarWrist=p(62,242,6)
+        val pelvis=p(24,247,2)
+        val hip=p(35,255,1)
+        val knee=p(21,358,7)
+        val tibia=p(20,369,5)
+        val ankle=p(17,475,-5)
+        val fibula=p(28,370,2)
+        val outerAnkle=p(24,477,-6)
+        val collar=p(1,90,20)
+        val acromion=p(46,85,-3)
+        val blade=p(19,94,-22)
+        val lowerBlade=p(27,130,-22)
+    }
+    val sides=listOf(Side(-1),Side(1))
+
+    fun vertebra(i:Int):Point {
+        val y=if(i<7) 43+8*i else 99+8*(i-7)
+        return Point(0,y,(-12-8*sin((y-65)*PI/100)).roundToInt())
+    }
+
     private val bones = buildList {
-        fun line(a: Point, b: Point, width: Int, shade: Int = 1) {
+        fun line(a:Point,b:Point,width:Int,shade:Int=1) {
             add(Stroke(a,b,width,shade))
         }
-        fun chain(width: Int, vararg p: Point) {
-            for (i in 1..p.lastIndex) line(p[i-1],p[i],width)
+        fun chain(width:Int,vararg points:Point) {
+            for(i in 1..points.lastIndex) line(points[i-1],points[i],width)
         }
-        fun joint(p: Point, size: Int) {
+        fun joint(p:Point,size:Int) {
             line(p.copy(x=p.x-size/3),p.copy(x=p.x+size/3),size,2)
         }
-        fun shaft(a: Point,b: Point,w: Int) {
+        fun shaft(a:Point,b:Point,w:Int) {
             line(a,b,w)
             joint(a,w+3)
             joint(b,w+3)
         }
 
-        // Cervical, thoracic and lumbar spine with a shallow S curve.
-        for (i in 0..23) {
-            val y=50+i*8
-            val z=(-14-10*sin((y-65)*PI/100)).roundToInt()
-            val w=if(i<5) 5 else 7
-            line(Point(-w,y,z),Point(w,y,z),6,0)
-            line(Point(0,y,z),Point(0,y+8,z),5)
+        for(i in 0..23) {
+            val p=vertebra(i)
+            val w=if(i<7) 4 else 6
+            line(p.copy(x=-w),p.copy(x=w),5,0)
+            if(i<23) line(p,vertebra(i+1),5)
         }
-        line(Point(0,91,24),Point(0,145,31),6)
-        // Cranium and cheekbones. The gaps leave the orbits and nasal cavity open.
-        for (i in 0..9) {
-            val y=3+i*4
-            val radius=sqrt(21.0.pow(2)-(y-23.0).pow(2))
-            fun rim(step: Int): Point {
-                val a=PI*step/6
-                return Point((radius*cos(a)).roundToInt(),y,(radius*sin(a)).roundToInt()-3)
+        line(Point(0,90,20),Point(0,101,24),7)
+        line(Point(0,101,24),Point(0,148,26),5)
+        line(Point(0,148,26),Point(0,155,24),3)
+
+        for(side in sides) with(side) {
+            chain(4,collar,p(23,86,12),acromion,shoulder)
+            line(acromion,blade,3,0)
+            line(blade,lowerBlade,3,0)
+            line(lowerBlade,acromion,3,0)
+            // The upper seven pairs meet the sternum. The next three follow the
+            // costal margin, and the short floating ribs end behind the flank.
+            val radii=intArrayOf(17,23,28,32,35,37,38,37,35,32,26,20)
+            for((i,r) in radii.withIndex()) {
+                val spine=vertebra(7+i)
+                val y=spine.y
+                val rear=p(r*2/3,y-2,-22)
+                val flank=p(r,y+6,-6)
+                line(spine,rear,2,0)
+                line(rear,p(r-3,y+1,-16),2,0)
+                line(p(r-3,y+1,-16),flank,2,0)
+                if(i>=10) continue
+                val inner=2+max(0,i-6)*6
+                val front=if(i<7) 22 else 22-(i-6)*3
+                chain(2,flank,p(r-1,y+11,5),p(r-5,y+15,front-5),
+                    p((r+inner)/2,y+14,front),p(inner,y+3,front+2))
+                if(i>=7) line(p(inner,y+3,front+2),p(inner-6,y-5,front+5),2)
             }
-            for (step in (if (i<6) 0 else 6) until 12) {
-                line(rim(step),rim(step+1),5,if (step<6) 1 else 0)
+
+            chain(7,p(3,230,-12),p(16,217,-10),p(32,215,-3),p(30,234,3),pelvis)
+            chain(5,p(9,231,-10),p(21,225,2),pelvis,p(12,260,12),p(0,254,16))
+            chain(4,p(0,238,-8),p(23,241,9),p(0,254,16))
+
+            shaft(shoulder,elbow,7)
+            shaft(ulna,ulnarWrist,4)
+            shaft(radialHead,radius,4)
+            line(p(62,246,6),p(69,246,7),7)
+            // Relaxed fingers stay parallel from the palm to the distal phalanges.
+            for(i in 0..3) {
+                val x=60+i*4
+                val tip=292-intArrayOf(7,2,0,3)[i]
+                chain(2,p(62+2*i,249,7),p(x,266,8),p(x,tip-9,9),
+                    p(x,tip-4,10),p(x,tip,12))
+                joint(p(x,266,8),3)
             }
-        }
-        for (s in listOf(-1,1)) {
-            fun p(x: Int,y: Int,z: Int=0)=Point(x*s,y,z)
-            chain(5,p(20,19),p(20,34,6),p(15,43,10),p(10,54,13),p(0,55,17))
-            chain(5,p(1,27,21),p(12,24,18),p(21,27,8))
-            chain(5,p(19,32,11),p(14,38,16),p(6,38,18),p(2,33,21),p(2,27,21))
-            line(p(6,39,16),p(5,45,18),5)
-            line(p(0,45,19),p(11,45,16),4)
-            // Clavicles, scapulae and individually curved ribs wrapping the torso.
-            chain(5,p(0,90,24),p(32,82,12),p(52,84,-3),p(63,91,-4))
-            chain(4,p(58,89,-8),p(27,93,-26),p(34,129,-21),p(58,89,-8))
-            for (i in 0..9) {
-                val r=(48-0.62*(i-5)*(i-5)).roundToInt()
-                val y=85+9*i
-                val end=if (i<6) 2 else 2+(i-5)*8
-                line(p(1,y,-20),p(r-10,y+1,-19),3,0)
-                line(p(r-10,y+1,-19),p(r,y+9),3,0)
-                chain(3,p(r,y+9),p(r-3,y+17,12),p((r+end)/2,y+17,25),
-                    p(end,y+10-max(0,i-5)*2,30))
-            }
-            // Ilium, pelvic brim and pubic arch.
-            chain(10,p(3,232,-14),p(23,216,-11),p(42,215),p(37,237,3),p(29,249,6))
-            chain(6,p(10,231,-12),p(27,225,2),p(32,246,6),p(15,265,12),p(0,256,17))
-            chain(5,p(0,238,-8),p(30,242,9),p(0,256,17))
-            shaft(p(64,94),p(102,157,4),8)
-            shaft(p(101,164,3),p(144,215,22),5)
-            shaft(p(109,161,8),p(151,210,23),4)
-            line(p(144,219,23),p(154,211,25),9)
-            for (i in 0..4) {
-                val knuckle=p(144+5*i,235-4*i,22)
-                line(p(145+2*i,221-2*i,23),knuckle,3)
-                val tip=p(knuckle.x*s+2+3*i,knuckle.y+9-abs(2-i)*2,25)
-                line(knuckle,tip,2)
-                line(tip,p(tip.x*s+1+i,tip.y+4,29),2)
-            }
-            chain(10,p(34,251,6),p(46,261,2),p(58,354,9))
-            joint(p(34,251,6),12)
-            joint(p(46,261,2),12)
-            joint(p(58,354,9),14)
-            joint(p(58,361,16),9)
-            shaft(p(57,367,8),p(72,474,-5),8)
-            shaft(p(66,368,3),p(80,472,-4),4)
-            line(p(75,477,-5),p(80,485,13),11)
-            for (i in 0..4) {
-                line(p(76+i*2,484,11),p(79+5*i,495-i,40-2*i),4)
+            chain(3,p(70,248,8),p(75,257,11),p(76,266,13),p(75,272,14))
+
+            chain(9,pelvis,hip,knee)
+            joint(pelvis,10)
+            joint(hip,10)
+            joint(knee,13)
+            joint(p(21,363,14),8)
+            shaft(tibia,ankle,7)
+            shaft(fibula,outerAnkle,4)
+            line(p(20,481,-11),p(19,483,8),11)
+            // Heel, arch and forefoot. Toe rays share a forward axis.
+            for(i in 0..4) {
+                val x=12+4*i
+                val tip=43-max(0,i-1)*2
+                chain(3,p(15+2*i,483,7),p(x,490,28),p(x,492,tip-5),p(x,492,tip))
             }
         }
     }
 
     /** Screen-space measurements in model units, from the crown (0) to the toes (500). */
-    class Pose(val scale: Double, val x: Double, val y: Double, yaw: Double) {
+    class Pose(val scale: Double, val x: Double, val y: Double, val yaw: Double) {
         private val cosYaw=cos(yaw)
         private val sinYaw=sin(yaw)
         fun u(p: Point)=p.x*cosYaw+p.z*sinYaw
@@ -117,9 +145,10 @@ internal object SkeletonAtlas {
                 }
                 val len=hypot(dx,dy).roundToInt()
                 val r=(w+1)/2
+                val opacity=if(shade==0) 87 else (175+near.toInt()).coerceIn(90,235)
                 g.pose().pushMatrix().translate(u(a).toFloat(),v(a).toFloat()).rotate(atan2(dy,dx).toFloat())
-                g.fill(-r-3,-r-4,len+r+3,r+4,alpha(c.glow,if(active) 54 else 16))
-                g.fill(-r/2,-r,len+r/2,r,alpha(hue,(175+near.toInt()).coerceIn(90,235)))
+                g.fill(-r-3,-r-4,len+r+3,r+4,alpha(c.glow,if(active) 38 else if(w<4) 5 else 14))
+                g.fill(-r/2,-r,len+r/2,r,alpha(hue,opacity))
                 if (w>=5) g.fill(0,-r+1,len,-r+3,alpha(c.text,110))
                 g.pose().popMatrix()
             }

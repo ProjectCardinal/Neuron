@@ -49,6 +49,25 @@ class SkillProjectionTest {
         }
     }
 
+    @Test fun skullHasRecessedOrbitsAndADeeperProfile() {
+        val n=SkullModel.SIZE
+        val depth=FloatArray(n*n)
+        fun span():Int {
+            val columns=depth.indices.filter { depth[it]>-100 }.map { it%n }
+            return columns.max()-columns.min()
+        }
+        val recessed=BooleanArray(n*n)
+        SkullModel.project(0.0,depth,recessed)
+        assertTrue(recessed[100*n+n/2+28])
+        val front=span()
+        val brow=depth[85*n+n/2+28]
+        val socket=depth[100*n+n/2+28]
+        assertTrue(brow>socket+9)
+        for(i in 1..72) SkullModel.project(i*2*Math.PI/72,depth)
+        SkullModel.project(Math.PI/2,depth)
+        assertTrue(span()>front)
+    }
+
     @Test fun arbitraryForksAndMergesRespectDepthAtEveryZoom() {
         val graph=tree(listOf(node("end","l","r"),node("r","start"),node("l","start"),node("start")))
         for (zoom in listOf(1.0,2.0,3.0)) {

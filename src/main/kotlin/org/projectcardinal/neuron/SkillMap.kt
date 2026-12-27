@@ -32,6 +32,13 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
     private val startNanos=System.nanoTime()
     private val clock get()=(System.nanoTime()-startNanos)/1e9
     private val time get()=if (Stage.reduced(minecraft)) 0.0 else clock
+    private val skull=SkullView()
+
+    override fun removed() {
+        skull.close()
+        super.removed()
+    }
+
     private var turning=false
     private var angle: Double?=null
     private var bones=emptyMap<String,SkillBone>()
@@ -79,9 +86,11 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
             ?: t.nodes.firstOrNull())?.id.orEmpty()
     }
 
+    private fun idleYaw(seconds:Double)=.27*sin(max(0.0,seconds-2.0)*.7)
+
     private fun body(seconds:Double):SkeletonAtlas.Pose {
         val scale=min((bottom-46)/500.0,(split-30)/390.0)*zoom
-        return SkeletonAtlas.Pose(scale,cx+panX,cy+panY-248*scale,angle ?: .31*sin(seconds*.7))
+        return SkeletonAtlas.Pose(scale,cx+panX,cy+panY-248*scale,angle ?: idleYaw(seconds))
     }
 
     private fun motion():Double {
@@ -191,7 +200,7 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
             dragging=true
         } else if (event.isRightMouse() && overview) {
             turning=true
-            angle=angle ?: .31*sin(time*.7)
+            angle=angle ?: idleYaw(time)
         }
         return true
     }
@@ -370,6 +379,7 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
             stroke(g,x-s*195,v,x+s*195,v,.65,alpha(c.accent,97))
         }
         body.draw(g,c,scan)
+        skull.draw(g,body,c)
     }
 
     private fun edge(g: GuiGraphicsExtractor,a: Spot,b: Spot,color: Int,lit: Boolean,seconds: Double) {
@@ -434,9 +444,8 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
         val c=palette()
         fun point(p:SkeletonAtlas.Point)=XY(body.x+body.u(p)*body.scale,body.y+body.v(p)*body.scale)
         var last:XY?=null
-        for(i in 0..23) {
-            val y=50+i*8
-            val p=point(SkeletonAtlas.Point(0,y,(-14-10*sin((y-65)*PI/100)).roundToInt()))
+        for(i in 3..23) {
+            val p=point(SkeletonAtlas.vertebra(i))
             last?.let { segment(g,it,p,1.15,c.light) }
             last=p
         }
