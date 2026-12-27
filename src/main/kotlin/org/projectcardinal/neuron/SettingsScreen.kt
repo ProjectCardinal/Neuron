@@ -9,7 +9,7 @@ import net.minecraft.client.gui.screens.telemetry.TelemetryInfoScreen
 import net.minecraft.network.chat.Component
 import org.projectcardinal.neuron.PlayerRig.Target
 
-class SettingsScreen(parent: Screen, private val more: Boolean = false) :
+class SettingsScreen @JvmOverloads constructor(parent: Screen, private val more: Boolean = false) :
     RigScreen(parent, if (more) "MORE SETTINGS" else "SETTINGS") {
     override fun controls() {
         val options = minecraft.options
