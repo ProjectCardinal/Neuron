@@ -5,23 +5,46 @@ data class Mastery(val sequence: Long, val trees: List<Tree>) {
     data class Tree(val id: String, val name: String, val level: Int, val xp: Int, val nodes: List<Node>) {
         val byId = nodes.associateBy { it.id }
 
+        data class Cell(val column: Int, val row: Int)
+        val layout: Map<String, Cell>
+        val children = nodes.flatMap { node -> node.requires.map { it to node.id } }
+            .groupBy({ it.first },{ it.second })
+
         init {
-            require(byId.size == nodes.size && nodes.distinctBy { it.x to it.y }.size == nodes.size)
-            val seen = mutableSetOf<String>()
+            require(byId.size == nodes.size)
+            // Longest prerequisite path sets the row. A merge always follows its last parent.
+            val depth = mutableMapOf<String,Int>()
             val active = mutableSetOf<String>()
-            fun visit(node: Node) {
-                if (node.id in seen) return
+            fun rank(node: Node):Int {
+                depth[node.id]?.let { return it }
                 require(active.add(node.id))
-                node.requires.forEach { visit(requireNotNull(byId[it])) }
+                val row = (node.requires.maxOfOrNull { id ->
+                    val parent = requireNotNull(byId[id])
+                    require(!parent.unique)
+                    rank(parent)
+                } ?: -1) + 1
                 active.remove(node.id)
-                seen.add(node.id)
+                depth[node.id] = row
+                return row
             }
-            nodes.forEach(::visit)
+            val cells=mutableMapOf<String,Cell>()
+            val layers=nodes.filterNot { it.unique }.groupBy(::rank).toSortedMap()
+            for ((row,layer) in layers) {
+                // Keep siblings together and place a join between its incoming branches.
+                val ordered=layer.sortedBy { n ->
+                    if (n.requires.isEmpty()) 0.0 else n.requires.map { cells.getValue(it).column }.average()
+                }
+                ordered.forEachIndexed { i,n -> cells[n.id]=Cell(i*2-ordered.lastIndex,row) }
+            }
+            // An independent side column cannot reveal which path granted a unique.
+            val side=(cells.values.maxOfOrNull { it.column } ?: -1)+1
+            nodes.filter { it.unique }.forEachIndexed { i,n -> cells[n.id]=Cell(side,i*2) }
+            layout=cells
         }
     }
 
     data class Node(val id: String, val name: String, val at: Int, val unlocked: Boolean,
-        val requires: List<String>, val x: Int, val y: Int, val icon: String, val description: String,
+        val requires: List<String>, val icon: String, val description: String,
         val unique: Boolean)
 
     companion object {
@@ -39,21 +62,19 @@ data class Mastery(val sequence: Long, val trees: List<Tree>) {
                 val level = tree.int("level",-1)
                 val xp = tree.int("xp",-1)
                 require(level in 0..1000 && xp in 0..99 && (level < 1000 || xp == 0))
-                val nodes = tree.rows("nodes",32).mapIndexed { index,n ->
-                    val at = n.int("at",-1)
+                val nodes = tree.rows("nodes",32).map { n ->
+                    val unique = n.get("unique")?.asBoolean ?: false
+                    // Older servers included secret unlock rules. Never retain those on the client.
+                    val at = if (unique) 0 else n.int("at",-1)
                     require(at in 0..1000)
-                    val deps = n.getAsJsonArray("requires")
-                    require(deps.size() <= 8)
+                    val deps = if (unique) emptyList() else n.getAsJsonArray("requires").toList()
+                    require(deps.size <= 8)
                     val name = n.str("name")
                     val parents = deps.map { it.asString.take(64).filter { c -> c >= ' ' && c != '§' } }
                     require(parents.distinct().size == parents.size)
-                    val x = if (legacy) index / 3 else n.int("x",99)
-                    val y = if (legacy) index % 3 else n.int("y",99)
-                    require(x in -32..32 && y in -32..32)
                     val unlocked = n.get("unlocked").asBoolean
-                    val unique = n.get("unique")?.asBoolean ?: false
                     require(!unique || unlocked)
-                    Node(if (legacy) name else n.id("id"),name,at,unlocked,parents,x,y,
+                    Node(if (legacy) name else n.id("id"),name,at,unlocked,parents,
                         n.str("icon"),n.str("description",160),unique)
                 }
                 Tree(id,tree.str("name"),level,xp,nodes)

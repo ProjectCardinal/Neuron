@@ -6,7 +6,7 @@ import kotlin.math.*
 
 internal data class VitalState(
     val self: Health?, val level: Int?, val clock: Int?, val party: List<Member>?,
-    val cursors: Map<UUID,String>
+    val cursors: Map<UUID,String>, val stunTicks:Int
 ) {
     data class Health(val hp:Double,val max:Double) { val part get() = hp/max }
     data class Member(val name:String,val health:Health)
@@ -32,7 +32,9 @@ internal data class VitalState(
                     require(kind in listOf("player","criminal","npc","monster","boss"))
                 }
             }
-            return VitalState(self,level,clock,party,cursors)
+            val duration=o.number("stunTicks")
+            require(duration in 0.0..72000.0 && duration==duration.toInt().toDouble())
+            return VitalState(self,level,clock,party,cursors,duration.toInt())
         }
     }
 }

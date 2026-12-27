@@ -69,6 +69,43 @@ class PlayTest {
             assertThrows(IllegalArgumentException::class.java) { readGraph("\"$id\"") }
     }
 
+    @Test fun unorderedForkRejoinsAfterBothParentsWithoutCoordinates() {
+        val packet="""{"v":2,"sequence":4,"trees":[{"id":"life","name":"Life","level":7,"xp":0,"nodes":[
+            {"id":"z","name":"Bloom","at":10,"unlocked":false,"requires":["b","c"]},
+            {"id":"b","name":"Stem","at":5,"unlocked":true,"requires":["a"]},
+            {"id":"a","name":"Seed","at":0,"unlocked":true,"requires":[]},
+            {"id":"c","name":"Root","at":7,"unlocked":true,"requires":["a"]}
+        ]}]}"""
+        val tree=Mastery.decode(packet.toByteArray()).trees.single()
+        assertEquals(setOf("b","c"),tree.children.getValue("a").toSet())
+        assertEquals(listOf("z"),tree.children["b"])
+        assertEquals(listOf("z"),tree.children["c"])
+        assertEquals(Mastery.Tree.Cell(0,0),tree.layout["a"])
+        assertEquals(Mastery.Tree.Cell(-1,1),tree.layout["b"])
+        assertEquals(Mastery.Tree.Cell(1,1),tree.layout["c"])
+        assertEquals(Mastery.Tree.Cell(0,2),tree.layout["z"])
+    }
+
+    @Test fun discoveredUniquesNeverExposeUnlockRules() {
+        val json="""{"v":2,"sequence":1,"trees":[{"id":"bow","name":"Bow","level":800,"xp":0,"nodes":[
+          {"id":"rare","unique":true,"unlocked":true,"name":"Rare","x":2,"y":3}
+        ]}]}"""
+        for (packet in listOf(json,json.replace("\"x\":2","\"x\":2,\"at\":720,\"requires\":[\"secret\"]"))) {
+            val unique=Mastery.decode(packet.toByteArray()).trees.single().nodes.single()
+            assertTrue(unique.unique)
+            assertTrue(unique.requires.isEmpty())
+            assertEquals(0,unique.at)
+        }
+    }
+
+    @Test fun stunIsAnOptionalBoundedStatus() {
+        fun duration(value:String)=VitalState.decode("""{"v":1,"stunTicks":$value}""".toByteArray()).stunTicks
+        assertEquals(0,VitalState.decode("""{"v":1}""".toByteArray()).stunTicks)
+        assertEquals(12,duration("12"))
+        assertEquals(0,duration("0"))
+        for (bad in listOf("-1","0.1","72001")) assertThrows(IllegalArgumentException::class.java) { duration(bad) }
+    }
+
     @Test fun smoothGaugeReversesWithoutJumpingAndUsesExactThresholds() {
         val bar=Gauge(1.0)
         assertEquals(1.0,bar.sample(0.0,0,false))

@@ -14,6 +14,7 @@ internal object StatusOverlay {
     private var owner: ClientLevel?=null
     private var state:VitalState?=null
     private var clockOrigin=0L
+    private var stunRemaining=0
     private val gauges=mutableMapOf<String,Gauge>()
     private val markers=mutableListOf<Pair<LivingEntity,Int>>()
     private val white=0xfff9faff.toInt()
@@ -31,11 +32,13 @@ internal object StatusOverlay {
         markers.clear()
         owner=null
         state=null
+        stunRemaining=0
     }
     fun apply(level:ClientLevel, data:VitalState) {
         if (owner!==level) reset()
         owner=level
         state=data
+        stunRemaining=data.stunTicks
         clockOrigin=level.overworldClockTime
     }
 
@@ -57,6 +60,7 @@ internal object StatusOverlay {
         val p=mc.player ?: return
         val world=mc.level ?: return
         if (world!==owner) { reset(); owner=world }
+        if (stunRemaining>0 && !mc.isPaused) stunRemaining--
         if (p.tickCount%3!=0) return
         markers.clear()
         if (!PlayOptions.hud || Stage.filming || !ScenePlayer.verified(mc.connection)) return
@@ -174,12 +178,14 @@ internal object StatusOverlay {
         panel(g,0,PERSONAL_WIDTH,20)
         text(g,p.name.string,20,6,32,.94f)
         gauge(g,56,4,116,true,edge("self",own),own.part)
-        for(i in 0..9) {
-            val x=175-i/2
-            g.fill(x,4+i,x+11,5+i,0xfff1dc24.toInt())
+        if (live!=null && stunRemaining>0) {
+            for(i in 0..9) {
+                val x=175-i/2
+                g.fill(x,4+i,x+11,5+i,0xfff1dc24.toInt())
+            }
+            val bolt=intArrayOf(181,184,179,182,177,180,176,182,178,181,177,179,175,177,174,175)
+            for(i in 0..7) g.fill(bolt[2*i],5+i,bolt[2*i+1],6+i,dark)
         }
-        val bolt=intArrayOf(181,184,179,182,177,180,176,182,178,181,177,179,175,177,174,175)
-        for(i in 0..7) g.fill(bolt[2*i],5+i,bolt[2*i+1],6+i,dark)
         g.fill(116,15,159,28,0xb51a1c22.toInt())
         g.fill(160,15,182,28,0xb51a1c22.toInt())
         text(g,hpLabel(p),119,19,37,.72f)

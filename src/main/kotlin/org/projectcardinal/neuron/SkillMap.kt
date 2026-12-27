@@ -62,18 +62,20 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
     private fun inside(x: Double,y: Double) = x>=7 && x<split-4 && y>=34 && y<bottom-2
 
     private fun spots(): List<Spot> {
-        val nodes = tree?.nodes?.takeIf { it.isNotEmpty() } ?: return emptyList()
-        val minX=nodes.minOf { it.x }; val maxX=nodes.maxOf { it.x }
-        val minY=nodes.minOf { it.y }; val maxY=nodes.maxOf { it.y }
-        val dx = ((split-57.0) / max(1,maxX-minX)).coerceIn(30.0,96.0)*zoom
-        val dy = ((bottom-78.0) / max(1,maxY-minY)).coerceIn(25.0,76.0)*zoom
+        val t = tree ?: return emptyList()
+        val nodes = t.nodes.takeIf { it.isNotEmpty() } ?: return emptyList()
+        val cells = t.layout.values
+        val minX=cells.minOf { it.column }; val maxX=cells.maxOf { it.column }
+        val minY=cells.minOf { it.row }; val maxY=cells.maxOf { it.row }
+        val dx = ((split-57.0) / max(1,maxX-minX)).coerceIn(35.0,76.0)*zoom
+        val dy = ((bottom-78.0) / max(1,maxY-minY)).coerceIn(32.0,68.0)*zoom
         val extentX = dx*(maxX-minX)/2
         val extentY = dy*(maxY-minY)/2
         panX = panX.coerceIn(-extentX,extentX)
         panY = panY.coerceIn(-extentY,extentY)
         return nodes.map { n -> Spot(n,
-            (split/2.0+panX+(n.x-(maxX+minX)/2.0)*dx).roundToInt(),
-            ((bottom+31)/2.0+panY+(n.y-(maxY+minY)/2.0)*dy).roundToInt()) }
+            (split/2.0+panX+(t.layout.getValue(n.id).column-(maxX+minX)/2.0)*dx).roundToInt(),
+            ((bottom+31)/2.0+panY+(t.layout.getValue(n.id).row-(maxY+minY)/2.0)*dy).roundToInt()) }
     }
 
     private fun scaleBy(factor: Double,x: Int,y: Int) {
@@ -192,9 +194,12 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
     }
 
     private fun edge(g:GuiGraphicsExtractor,a:Spot,b:Spot,color:Int,lit:Boolean) {
-        val dx=(b.x-a.x).toDouble(); val dy=(b.y-a.y).toDouble()
+        val dx=(b.x-a.x).toDouble()
+        val dy=(b.y-a.y-22).toDouble()
         val d=hypot(dx,dy).roundToInt()
-        g.pose().pushMatrix().translate(a.x.toFloat(),a.y.toFloat()).rotate(atan2(dy,dx).toFloat())
+        g.fill(a.x-1,a.y,a.x+1,a.y+12,color)
+        g.fill(b.x-1,b.y-12,b.x+1,b.y,color)
+        g.pose().pushMatrix().translate(a.x.toFloat(),a.y+11f).rotate(atan2(dy,dx).toFloat())
         g.fill(0,-3,d,3,alpha(color,if(lit) 36 else 12))
         g.fill(0,-1,d,1,color)
         if (lit && !Stage.reduced(minecraft)) {
@@ -202,29 +207,32 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
             g.fill(at-2,-1,at+2,1,palette().text)
         }
         g.pose().popMatrix()
-        diamond(g,(a.x+b.x)/2,(a.y+b.y)/2,2,color)
+        if (d>18) diamond(g,(a.x+b.x)/2,(a.y+b.y)/2,2,color)
     }
 
     private fun emblem(g:GuiGraphicsExtractor,p:Spot,hot:Boolean,reachable:Boolean) {
         val c=palette()
         val (n,x,y)=p
         val color=when { n.unique -> gold; n.unlocked -> c.accent; reachable -> c.secondary; else -> c.border }
-        if (hot || n.unlocked) diamond(g,x,y,14,alpha(color,40))
+        if (hot || n.unlocked) diamond(g,x,y,12,alpha(color,40))
         if (hot) {
-            diamond(g,x,y,13,c.light)
-            diamond(g,x,y,12,c.top)
+            diamond(g,x,y,11,c.light)
+            diamond(g,x,y,10,c.top)
         }
-        diamond(g,x,y,11,color)
-        diamond(g,x,y,10,c.top)
-        diamond(g,x,y,9,if (n.unlocked) alpha(color,68) else c.panel)
+        diamond(g,x,y,9,color)
+        diamond(g,x,y,8,c.top)
+        diamond(g,x,y,7,if (n.unlocked) alpha(color,68) else c.panel)
         g.item(icon(n.icon),x-8,y-8)
         g.nextStratum()
         if (!n.unlocked) {
             g.fill(x+5,y+5,x+13,y+13,c.top)
             g.outline(x+7,y+5,4,5,c.muted)
             g.fill(x+6,y+8,x+12,y+12,if(reachable) c.light else c.muted)
-        } else {
-            diamond(g,x,y+13,2,color)
+        }
+        if (n.requires.size>1) {
+            g.fill(x-3,y-14,x+4,y-12,color)
+            g.fill(x-2,y-12,x+3,y-11,color)
+            g.fill(x-1,y-11,x+2,y-10,color)
         }
     }
 
@@ -258,13 +266,19 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
             } else line=more
         }
         if (line.isNotEmpty()) { label(line,y,c.muted); y+=10 }
+        if (n.unique) {
+            g.disableScissor()
+            return
+        }
         y+=6
         g.fill(x,y,x+w,y+1,c.border)
         y+=7
         if (n.requires.isEmpty()) {
             label("Starting skill",y,c.accent)
         } else {
-            label("Requires Lv. "+n.at,y,if(t.level>=n.at) hue else c.muted)
+            val count=n.requires.count { t.byId.getValue(it).unlocked }
+            label("Lv. "+n.at+"   /   "+count+" of "+n.requires.size,y,
+                if(t.level>=n.at && count==n.requires.size) hue else c.muted)
             for (id in n.requires) {
                 y+=11
                 val req=t.byId.getValue(id)
@@ -298,15 +312,17 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
             if (path.add(n.id)) n.requires.forEach { trace(t.byId.getValue(it)) }
         }
         if(focus!=null) trace(focus.node)
+        val children=t.children[focus?.node?.id].orEmpty()
         for (p in points) for (id in p.node.requires) {
             val a=byId.getValue(id)
             val color=when {
-                p.node.unique -> gold
+                p.node.id in children && id==focus?.node?.id -> c.glow
                 p.node.id in path -> if(p.node.unlocked) c.light else c.secondary
                 p.node.unlocked -> c.accent
                 else -> c.border
             }
             edge(g,a,p,color,p.node.unlocked)
+            if (t.children[id].orEmpty().size>1) diamond(g,a.x,a.y+13,2,color)
         }
         for (p in points) emblem(g,p,p==focus,p.node.requires.all { t.byId.getValue(it).unlocked })
         g.disableScissor()
