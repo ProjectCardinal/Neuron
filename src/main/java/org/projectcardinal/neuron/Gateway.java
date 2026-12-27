@@ -4,7 +4,7 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 
 public final class Gateway extends ServerData {
-    final Directory entry;
+    volatile Directory entry;
     volatile Link link;
 
     public boolean verified() { return link != null && link.verified(); }
@@ -15,7 +15,6 @@ public final class Gateway extends ServerData {
 
     Gateway(Directory entry) {
         super(entry.label(), entry.address(), Type.OTHER);
-        if (!entry.pinned()) throw new IllegalArgumentException("Missing ProjectCardinal public key");
         this.entry = entry;
         setResourcePackStatus(ServerPackStatus.ENABLED);
     }

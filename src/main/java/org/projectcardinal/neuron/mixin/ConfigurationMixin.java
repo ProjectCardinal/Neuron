@@ -14,7 +14,7 @@ abstract class ConfigurationMixin {
     private void neuron$timeout(CallbackInfo ci) {
         ServerAccess access = (ServerAccess) this;
         if (!(access.neuron$server() instanceof Gateway server) || server.expired()) {
-            access.neuron$connection().disconnect(Component.literal("ProjectCardinal link timed out."));
+            access.neuron$connection().disconnect(Component.literal("ProjectCardinal connection or trust approval timed out."));
         }
     }
 
@@ -25,7 +25,7 @@ abstract class ConfigurationMixin {
         ServerAccess access = (ServerAccess) this;
         if (!(access.neuron$server() instanceof Gateway server) || !server.verified()) {
             ci.cancel();
-            access.neuron$connection().disconnect(Component.literal("Missing ProjectCardinal server proof."));
+            access.neuron$connection().disconnect(Component.literal("Incompatible server. ProjectCardinal link v2 is required."));
         }
     }
 }

@@ -25,10 +25,19 @@ record Directory(String label, String host, int port, PublicKey key) {
         return pinned() ? Base64.getEncoder().encodeToString(key.getEncoded()) : "";
     }
 
-    static Directory fromForm(String label, String endpoint, String pin) throws IOException, GeneralSecurityException {
+    static Directory fromForm(String label, String endpoint) throws IOException, GeneralSecurityException {
         endpoint = endpoint.strip();
         if (!endpoint.contains(":")) endpoint += ":25565";
-        return parse(label.strip(), endpoint, pin.strip());
+        return parse(label.strip(), endpoint, "");
+    }
+
+    Directory edited(String label, String endpoint) throws IOException, GeneralSecurityException {
+        Directory next = fromForm(label, endpoint);
+        return address().equals(next.address()) ? next.withIdentity(key) : next;
+    }
+
+    Directory withIdentity(PublicKey identity) {
+        return new Directory(label, host, port, identity);
     }
 
     private static Directory parse(String label, String endpoint, String pin) throws IOException, GeneralSecurityException {
@@ -65,8 +74,8 @@ record Directory(String label, String host, int port, PublicKey key) {
         for (String line : lines) {
             if (line.isBlank() || line.stripLeading().startsWith("#")) continue;
             String[] fields = line.split("\\|", -1);
-            if (fields.length != 3) throw new IOException("Invalid server entry");
-            Directory entry = parse(fields[0], fields[1], fields[2]);
+            if (fields.length != 2 && fields.length != 3) throw new IOException("Invalid server entry");
+            Directory entry = parse(fields[0], fields[1], fields.length == 2 ? "" : fields[2]);
             if (!addresses.add(entry.address())) throw new IOException("Duplicate server address");
             entries.add(entry);
         }
@@ -92,7 +101,8 @@ record Directory(String label, String host, int port, PublicKey key) {
             lines.remove(row);
         }
         if (replacement != null) {
-            lines.add(row, replacement.label() + "|" + replacement.address() + "|" + replacement.pin());
+            lines.add(row, replacement.label() + "|" + replacement.address()
+                    + (replacement.pinned() ? "|" + replacement.pin() : ""));
         }
         Path parent = file.toAbsolutePath().getParent();
         Files.createDirectories(parent);

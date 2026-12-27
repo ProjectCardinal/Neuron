@@ -4,6 +4,10 @@ import com.mojang.blaze3d.platform.InputConstants;
 import java.io.IOException;
 import java.security.GeneralSecurityException;
 import java.util.List;
+import net.minecraft.SharedConstants;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.ServerStatusPinger;
+import net.minecraft.server.network.EventLoopGroupHolder;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.ConnectScreen;
@@ -18,6 +22,9 @@ public final class ServersScreen extends DeckScreen {
     private int selected;
     private String selectAddress;
     private String error;
+    private NetworkStatus status;
+    private ServerStatusPinger probe;
+    private int probeTicks;
     private double from;
     private long slideStart;
     private final long start = System.nanoTime();
@@ -28,6 +35,7 @@ public final class ServersScreen extends DeckScreen {
 
     @Override
     protected void init() {
+        resetProbe();
         try {
             entries = Directory.load(FILE);
             error = null;
@@ -72,7 +80,6 @@ public final class ServersScreen extends DeckScreen {
     private void updateControls() {
         previous.active = selected > 0;
         next.active = selected + 1 < entries.size();
-        open.setMessage(Component.literal(current().pinned() ? "Connect" : "Set key"));
         open.active = minecraft.allowsMultiplayer();
         scheduleNarration();
     }
@@ -96,8 +103,6 @@ public final class ServersScreen extends DeckScreen {
         if (!minecraft.allowsMultiplayer() || error != null) return;
         if (entries.isEmpty()) {
             edit(null);
-        } else if (!current().pinned()) {
-            edit(current());
         } else {
             ConnectScreen.startConnecting(this, minecraft, ServerAddress.parseString(current().address()),
                     new Gateway(current()), false, null);
@@ -116,7 +121,46 @@ public final class ServersScreen extends DeckScreen {
         from = position();
         slideStart = System.nanoTime();
         selected = target;
+        resetProbe();
         updateControls();
+    }
+
+    private void resetProbe() {
+        if (probe != null) probe.removeAll();
+        probe = null;
+        probeTicks = 0;
+        status = NetworkStatus.CHECKING;
+    }
+
+    @Override public void removed() { resetProbe(); }
+
+    @Override public void tick() {
+        if (entries.isEmpty() || !minecraft.allowsMultiplayer()) return;
+        if (probe != null) probe.tick();
+        // Only query the selected address after the carousel has settled.
+        if (++probeTicks == 7) {
+            Directory entry = current();
+            var data = new ServerData(entry.label(), entry.address(), ServerData.Type.OTHER);
+            var request = new ServerStatusPinger();
+            probe = request;
+            var transport = EventLoopGroupHolder.remote(minecraft.options.useNativeTransport());
+            Thread.startVirtualThread(() -> {
+                try {
+                    request.pingServer(data, () -> {}, () -> minecraft.execute(() -> {
+                        if (probe == request) status = NetworkStatus.advertised(entry, data.version.getString(),
+                                data.protocol == SharedConstants.getProtocolVersion());
+                    }), transport);
+                } catch (Exception offline) {
+                    minecraft.execute(() -> { if (probe == request) status = NetworkStatus.OFFLINE; });
+                } finally {
+                    minecraft.execute(() -> { if (probe != request) request.removeAll(); });
+                }
+            });
+        } else if (probeTicks == 127) {
+            if (status == NetworkStatus.CHECKING) status = NetworkStatus.OFFLINE;
+            if (probe != null) probe.removeAll();
+            probe = null;
+        }
     }
 
     @Override public void onClose() { minecraft.gui.setScreen(new LinkScreen()); }
@@ -190,6 +234,7 @@ public final class ServersScreen extends DeckScreen {
                     error == null ? WHITE : ERROR);
         } else {
             String count = (selected + 1) + " / " + entries.size();
+            g.centeredText(font, status.label, cx, 12, status.color);
             g.text(font, count, width - 16 - font.width(count), 12, CYAN, false);
             g.centeredText(font, current().label(), cx, height - 76, WHITE);
             g.centeredText(font, font.plainSubstrByWidth(current().address(), width - 40), cx, height - 63, MUTED);
