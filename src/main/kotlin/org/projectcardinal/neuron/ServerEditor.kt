@@ -23,7 +23,6 @@ class ServerEditor(private val parent: ServersScreen, private val original: Dire
     protected override fun init() {
         name = field(name, "Server name", if (original == null) "" else original.label, 0, 24)
         address = field(address, "Server address", (if (original == null) "" else original.address()), 38, 259)
-        address?.setHint(Component.literal("play.example.org"))
         if (original != null && original.pinned()) {
             button("Forget trust", left() + 161, top() + 65, 97, false, this::forget)
         }
@@ -39,7 +38,9 @@ class ServerEditor(private val parent: ServersScreen, private val original: Dire
     }
 
     private fun field(previous: EditBox?, label: String, initial: String, offset: Int, length: Int): EditBox {
-        val box = EditBox(font, left(), top() + offset, 258, 19, Component.literal(label))
+        val box = EditBox(font, left() + 6, top() + offset + 6, 246, 13, Component.literal(label))
+        box.setBordered(false)
+        box.setTextColor(theme().text)
         box.setMaxLength(length)
         box.setValue(if (previous == null) initial else previous.value)
         box.setResponder({ value -> error = null })
@@ -112,6 +113,14 @@ class ServerEditor(private val parent: ServersScreen, private val original: Dire
     override fun extractRenderState(g: GuiGraphicsExtractor) {
         val x = left()
         val y = top()
+        for (box in listOfNotNull(name, address)) {
+            val top = box.y - 6
+            surface(g, x, top, 258, 20, theme().panel)
+            g.fill(x + 1, top + 19, x + 257, top + 20, if (box.isFocused) theme().accent else theme().border)
+        }
+        address?.takeIf { it.value.isEmpty() && !it.isFocused }?.let {
+            g.text(font, "play.example.org", it.x, it.y, theme().muted, false)
+        }
         g.text(font, "Server name", x, y - 11, theme().text, false)
         g.text(font, "Server address", x, y + 27, theme().text, false)
         g.text(

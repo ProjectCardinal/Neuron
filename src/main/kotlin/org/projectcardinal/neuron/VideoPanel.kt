@@ -148,8 +148,8 @@ class VideoPanel(parent: Screen, initial: OptionPage?) : RigScreen(parent, "VIDE
                     val hot = active && (isHovered || isFocused)
                     val x = getX()
                     val y = getY()
-                    g.fill(x, y, x + panelWidth, y + 20, (if (hot) theme().hover else theme().panel))
-                    g.outline(x, y, panelWidth, 20, (if (hot) theme().accent else theme().border))
+                    if(hot) surface(g,x,y,panelWidth,20,theme().hover)
+                    else g.fill(x+6,y+20,x+panelWidth-6,y+21,Theme.alpha(theme().border,116))
                     drawLabel(g, title + "  " + value(option), x, y + 6, panelWidth, (if (active) theme().text else theme().muted))
                 }
             })

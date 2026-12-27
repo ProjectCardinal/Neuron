@@ -335,43 +335,14 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
         val s=body.scale
         val x=body.x
         val y=body.y+233*s
-        for (i in 0..9) {
-            val r=(300-i*26)*s
-            orbit(g,x,y,r,r,alpha(c.glow,if(i%3==0) 47 else 20),72)
-        }
-        for (i in 0 until 120) {
-            val a=i*PI/60
-            val r=if(i%5==0) 289 else 298
-            stroke(g,x+s*r*cos(a),y+s*r*sin(a),x+s*304*cos(a),y+s*304*sin(a),.6,alpha(c.accent,86))
-        }
-        // A double helix drawn on the same axis as the projected bones.
-        for (j in 0..1) {
-            var px=x
-            var py=y
-            for (i in 0..90) {
-                val a=i*PI/28+j*PI+seconds*.35
-                val u=x+244*s*cos(a)
-                val v=body.y+s*(i*5.5+32*sin(a))
-                if (i>0) stroke(g,px,py,u,v,.6,alpha(c.glow,(47+25*sin(a)).toInt()))
-                if (i%6==0) {
-                    val k=u.roundToInt()
-                    val l=v.roundToInt()
-                    g.fill(k,l,k+1,l+1,alpha(c.accent,110))
-                }
-                px=u
-                py=v
-            }
-        }
-        for (i in 0..40) {
-            val h=42+(bottom-51)*i/40
+        // A quiet scale behind the rig keeps the limb leaders readable while rotating.
+        for (r in listOf(155, 260)) orbit(g,x,y,r*s,r*s,alpha(c.muted,36),72)
+        for (i in 0..20) {
+            val h=42+(bottom-51)*i/20
             val w=if (i%5==0) 5 else 2
-            g.fill(8,h,8+w,h+1,alpha(c.muted,100))
-            g.fill(split-6-w,h,split-6,h+1,alpha(c.muted,100))
+            g.fill(8,h,8+w,h+1,alpha(c.muted,90))
         }
-        for (i in 0..2) {
-            val r=(111+15*i)*s
-            orbit(g,x,body.y+490*s,r,r*.15,alpha(c.glow,134-42*i),48)
-        }
+        orbit(g,x,body.y+490*s,111*s,16*s,alpha(c.glow,94),48)
         val scan=if (Stage.reduced(minecraft)) null else 249-251*cos(seconds*1.42)
         if (scan!=null) {
             val v=body.y+s*scan
@@ -571,7 +542,7 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
         val w=width-7-x
         g.fill(x,33,x+w,bottom,c.panel)
         if(overview) {
-            g.text(font,"SKILL INDEX",x+7,39,c.text,false)
+            g.text(font,"Skill index",x+7,39,c.text,false)
             val count=trees.size.toString()
             g.text(font,count,x+w-8-font.width(count),39,c.accent,false)
         }
@@ -582,7 +553,7 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
             val over=sideAt(g.mouseX().toDouble(),g.mouseY().toDouble())==t
             val color=if(active) c.accent else c.muted
             g.fill(x,y,x+w,y+rowHeight-1,if(active || over) c.hover else c.bottom)
-            g.fill(x,y,x+2,y+rowHeight-1,color)
+            if (active || over) g.fill(x,y,x+2,y+rowHeight-1,color)
             val item=t.nodes.firstOrNull { !it.unique && it.requires.isEmpty() }?.icon.orEmpty()
             g.pose().pushMatrix().translate(x+12f,y+if(overview) 15f else 8f).scale(if(overview) .95f else .68f)
             g.item(icon(item),-8,-8)
@@ -708,7 +679,7 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
         }
         if(amount>0 && bone!=null && line!=null) {
             g.fill(7,33,split-4,bottom,alpha(c.top,(amount*224).toInt()))
-            for (i in 1..5) orbit(g,cx,cy,i*18.0,i*18.0,alpha(c.glow,(36*amount).toInt()),64)
+            for (i in 1..2) orbit(g,cx,cy,i*38.0,i*38.0,alpha(c.glow,(36*amount).toInt()),64)
             shaft(g,line,amount,bone)
         }
         g.disableScissor()

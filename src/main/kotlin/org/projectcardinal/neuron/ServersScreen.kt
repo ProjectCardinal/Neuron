@@ -35,6 +35,7 @@ class ServersScreen : DeckScreen("CARTRIDGES") {
     private var from = 0.0
     private var slideStart = 0L
     private val start: Long = System.nanoTime()
+    private var direction=1
 
     protected override fun init() {
         resetProbe()
@@ -82,6 +83,8 @@ class ServersScreen : DeckScreen("CARTRIDGES") {
     private fun current(): Directory = entries[selected]
 
     private fun updateControls() {
+        previous.isVisible=entries.size>1
+        next.isVisible=entries.size>1
         previous.active = selected > 0
         next.active = selected + 1 < entries.size
         open.active = minecraft.allowsMultiplayer()
@@ -120,6 +123,7 @@ class ServersScreen : DeckScreen("CARTRIDGES") {
     private fun move(step: Int) {
         val target = selected + step
         if (target < 0 || target >= entries.size) return
+        direction=step.compareTo(0)
         from = position()
         slideStart = System.nanoTime()
         selected = target
@@ -224,13 +228,13 @@ class ServersScreen : DeckScreen("CARTRIDGES") {
 
     private fun spacing(): Float = Math.min(width * 0.33f, height * 0.65f)
 
-    private fun centerY(): Float = (height - 54) * 0.5f
+    private fun centerY(): Float = (height - 53) * 0.5f
 
-    private fun size(): Float = Math.min((height - 119) / 114f, width / 338f)
+    private fun size(): Float = Math.min((height - 126) / 122f, width / 365f)
 
     override fun mouseClicked(event: MouseButtonEvent, doubleClick: Boolean): Boolean {
         if (super.mouseClicked(event, doubleClick)) return true
-        if (event.isLeftMouse() && Math.abs(event.y() - centerY()) < 48 * size()) {
+        if (event.isLeftMouse() && Math.abs(event.y() - centerY()) < 55 * size()) {
             val pos = position()
             val hit = pos + (event.x() - width * 0.5) / spacing()
             val slot = Math.round(hit).toInt()
@@ -247,42 +251,48 @@ class ServersScreen : DeckScreen("CARTRIDGES") {
         val animate = minecraft.options.screenEffectScale().get() != 0.0
         val time = (if (animate) (System.nanoTime() - start) / 1e9 else 0.0)
         val position = position()
-        val angle = time * 0.57
-        val yaw = -0.55 + angle - 0.22 * Math.sin(2 * angle)
-        for (i in 0 until Math.max(1, entries.size)) {
-            val dx = ((i - position)).toFloat()
-            if (Math.abs(dx) > 1.55) continue
-            val focus = 1 - Math.min(1f, Math.abs(dx))
-            val x = cx + dx * spacing()
-            val scale = size() * (0.65f + 0.35f * focus)
-            val rotation = (if (animate || dx == 0f) yaw - dx * 0.78 else -dx * 0.62)
-            Cartridge.draw(g, x, centerY(), scale, rotation, i, focus, if (i==selected) cover?.textureLocation() else null)
-            if (Math.abs(dx) >= 0.95 && !entries.isEmpty()) {
-                val name = font.plainSubstrByWidth(entries[i].label, ((spacing() * 0.76)).toInt())
-                g.centeredText(font, name, Math.round(x), Math.round(centerY() + scale * 67), theme().muted)
+        val c=theme()
+        val count=entries.size
+        val title=if(count==0) "Library empty" else "${selected + 1} of $count"
+        g.text(font,title,width-13-font.width(title),11,c.muted,false)
+        val turn=if(!animate || slideStart==0L) 1.0 else LinkFlight.smooth(0.0,.58,(System.nanoTime()-slideStart)/1e9)
+        val yaw=-.37+.135*kotlin.math.sin(time*.75)+direction*2*Math.PI*(turn-1)
+        for(i in 0 until maxOf(1,count)) {
+            val dx=(i-position).toFloat()
+            if(kotlin.math.abs(dx)>1.5) continue
+            val focus=1f-minOf(1f,kotlin.math.abs(dx))
+            val x=cx+dx*spacing()
+            val scale=size()*(.67f+.33f*focus)
+            val rotation=if(i==selected) yaw else -.37-dx*.21
+            val coverIndex=if(count==0) -1 else i
+            Cartridge.draw(g,x,centerY()+(1-focus)*3,scale,rotation,coverIndex,focus,
+                if(i==selected) cover?.textureLocation() else null)
+            if(kotlin.math.abs(dx)>=.92 && count>0) {
+                val name=font.plainSubstrByWidth(entries[i].label,(spacing()*.78).toInt())
+                g.text(font,name,x.toInt()-font.width(name)/2,(centerY()+scale*73).toInt(),c.muted,false)
             }
         }
-        if (entries.isEmpty()) {
-            g.centeredText(
-                font,
-                error ?: "Add your first server",
-                cx,
-                height - 64,
-                (if (error == null) theme().text else ERROR)
-            )
+        fun center(value:String,y:Int,ink:Int,scale:Float=1f) {
+            val clipped=font.plainSubstrByWidth(value,((width-30)/scale).toInt())
+            g.pose().pushMatrix().translate(cx.toFloat(),y.toFloat()).scale(scale)
+            g.text(font,clipped,-font.width(clipped)/2,0,ink,false)
+            g.pose().popMatrix()
+        }
+        if(count==0) {
+            center(error ?: "Add your first server",height-73,if(error==null) c.text else ERROR,1.15f)
+            if(error==null) center("Each server gets its own cartridge.",height-56,c.muted)
         } else {
-            val count = "${selected + 1} / ${entries.size}"
-            val color = when (status) {
-                NetworkStatus.NEW, NetworkStatus.CHECKING -> theme().accent
-                NetworkStatus.OFFLINE -> theme().muted
+            val color=when (status) {
+                NetworkStatus.NEW,NetworkStatus.CHECKING -> c.accent
+                NetworkStatus.OFFLINE -> c.muted
                 else -> status.color
             }
-            g.centeredText(font, status.label, cx, 12, color)
-            if (announcement.isNotBlank()) g.centeredText(font,font.plainSubstrByWidth(announcement,width-32),cx,32,theme().muted)
-            g.text(font, count, width - 16 - font.width(count), 12, theme().accent, false)
-            g.centeredText(font, current().label, cx, height - 76, theme().text)
-            g.centeredText(font, font.plainSubstrByWidth(current().address(), width - 40), cx, height - 63, theme().muted)
-            g.centeredText(font, "Joining shares your mod list and installs server packs.", cx, height - 49, theme().accent)
+            center(status.label,12,color,.85f)
+            center(current().label,height-78,c.text,1.2f)
+            val address = current().address()
+            val detail = if (announcement.isBlank()) address else "$address  /  $announcement"
+            center(detail,height-64,c.muted)
+            center("Joining shares your mod list and installs server packs.",height-50,c.muted,.86f)
         }
         super.extractRenderState(g)
     }

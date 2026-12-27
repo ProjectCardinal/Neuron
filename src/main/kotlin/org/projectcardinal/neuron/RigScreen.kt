@@ -70,19 +70,21 @@ abstract class RigScreen(val parent: Screen, title: String) : DeckScreen(title) 
                 val y = getY()
                 val w = getWidth()
                 val h = getHeight()
-                val ink = (if (!active) theme().muted else (if (hot) theme().top else theme().text))
-                val body = (if (hot) theme().accent else theme().panel)
-                val trim = (if (hot) theme().text else theme().border)
-                g.fill(x, y, x + w - 5, y + h, body)
-                for (j in 0 until 5) g.fill(x + w - 5 + j, y + j + 1, x + w - 4 + j, y + h, body)
-                g.fill(x, y, x + w - 5, y + 1, trim)
-                g.fill(x, y + h - 1, x + w, y + h, trim)
-                g.fill(x, y + 4, x + 2, y + h - 4, (if (hot) theme().text else theme().accent))
-                val mid = y + h / 2
-                icon(g, part, x + 15, mid, (if (hot) ink else theme().accent))
-                g.fill(x + 28, y + 4, x + 29, y + h - 4, (if (hot) Theme.alpha(theme().top, 0x44) else theme().border))
-                g.text(font, getMessage(), x + 37, mid - 4, ink, false)
-                g.text(font, ">", x + w - 13, mid - 4, (if (hot) ink else theme().muted), false)
+                val c=theme()
+                val ink=when { !active -> c.muted; hot -> c.top; else -> c.text }
+                val mid=y+h/2
+                if(hot) surface(g,x,y,w,h,c.accent)
+                else g.fill(x+6,y+h,x+w-6,y+h+1,Theme.alpha(c.border,108))
+                icon(g,part,x+13,mid,if(hot) ink else c.muted)
+                val name=message.string.substringBefore("   ")
+                val value=message.string.substringAfter("   ","")
+                val room=w-43-if(value.isBlank()) 7 else font.width(value)
+                val size=minOf(1f,room.toFloat()/maxOf(1,font.width(name)))
+                g.pose().pushMatrix().translate(x+28f,mid.toFloat()).scale(size)
+                g.text(font,name,0,-4,ink,false)
+                g.pose().popMatrix()
+                if(value.isNotBlank()) g.text(font,value,x+w-8-font.width(value),mid-4,if(hot) ink else c.accent,false)
+                else arrow(g,x+w-11,mid,true,if(hot) ink else c.muted)
             }
         }),
         part
@@ -94,29 +96,10 @@ abstract class RigScreen(val parent: Screen, title: String) : DeckScreen(title) 
 
     override fun extractBackground(g: GuiGraphicsExtractor) {
         super.extractBackground(g)
-        g.text(font, "PROJECTCARDINAL", width - 16 - font.width("PROJECTCARDINAL"), 12, theme().muted, false)
-        val floor = height / 2 + span / 4
-        g.enableScissor(0, floor, left - 4, height)
-        for (i in -16..16) {
-            g.pose().pushMatrix().translate((cx + i * 14).toFloat(), floor.toFloat()).rotate((Math.atan2((height - floor).toDouble(), (i * 15).toDouble())).toFloat())
-            g.fill(0, 0, height, 1, Theme.alpha(theme().glow, 0x16))
-            g.pose().popMatrix()
-        }
-        var i = 0
-        while (floor + i * i < height) {
-            g.fill(0, floor + i * i, left, floor + i * i + 1, Theme.alpha(theme().glow, 0x19))
-            i++
-        }
-        g.disableScissor()
-        val mid = height / 2
-        for (side in intArrayOf(-1, 1)) {
-            val x = cx + side * span * 2 / 5
-            for (i in -8..8) {
-                val y = mid + i * span / 18
-                val len = if (i % 4 == 0) 6 else 2
-                g.fill(x - len / 2, y, x + len / 2, y + 1, (if (i == 0) theme().accent else theme().border))
-            }
-        }
+        val c=theme()
+        val tag=c.label
+        g.text(font,tag,width-13-font.width(tag),11,c.muted,false)
+        portrait(g,c,left-6,height)
     }
 
     override fun extractRenderState(g: GuiGraphicsExtractor) {
@@ -132,7 +115,8 @@ abstract class RigScreen(val parent: Screen, title: String) : DeckScreen(title) 
         val target = links[selected]
         rig.draw(g, time, camera(target), rotation(target, reducedMotion))
         g.nextStratum()
-        g.centeredText(font, minecraft.gameProfile.name(), cx, height - 17, theme().text)
+        val name=font.plainSubstrByWidth(minecraft.gameProfile.name(),left-12)
+        g.text(font,name,cx-font.width(name)/2,height-17,theme().muted,false)
         super.extractRenderState(g)
         if (selected != null) {
             rig.link(g, checkNotNull(target), selected.getX(), selected.getY() + selected.getHeight() / 2, time)

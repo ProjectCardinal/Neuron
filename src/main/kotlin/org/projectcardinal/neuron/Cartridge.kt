@@ -4,156 +4,120 @@ import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.resources.Identifier
 import org.joml.Matrix3x2f
-import org.projectcardinal.neuron.ThemePreference.Companion.theme
+import kotlin.math.*
 
-/** Orthographic projection of a double-sided cartridge, rotating about its vertical axis. */
+/** A 96 x 110 shell. Artwork, back plate and connector share the same turning axis. */
 object Cartridge {
-    private val HALO: Identifier = Identifier.fromNamespaceAndPath("neuron", "textures/gui/halo.png")
-    private val ORBIT: Identifier = Identifier.fromNamespaceAndPath("neuron", "textures/gui/orbit.png")
-    private val ACCENTS: IntArray = intArrayOf(0xff4aeaf3.toInt(), 0xffbf98ff.toInt(), 0xffffae57.toInt(), 0xff7ff0ac.toInt(), 0xffff7d98.toInt())
-    private val PCO: Array<String> = arrayOf(
-        "11110 01111 01110",
-        "10001 10000 10001",
-        "10001 10000 10001",
-        "11110 10000 10001",
-        "10000 10000 10001",
-        "10000 10000 10001",
-        "10000 01111 01110"
+    private val shadow=Identifier.fromNamespaceAndPath("neuron","textures/gui/halo.png")
+    private val covers=listOf(Theme.NEURON,Theme.SUNSET,Theme.ORCHID,Theme.NEON_GREEN,Theme.MONOCHROME)
+    private val letters=arrayOf(
+        "######.. .######. .######.",
+        "#######. ######## ########",
+        "##...##. ##...... ##....##",
+        "##...##. ##...... ##....##",
+        "#######. ##...... ##....##",
+        "######.. ##...... ##....##",
+        "##...... ######## ########",
+        "##...... .######. .######."
     )
-    private val TILT = 0.39f
-    private val DOWN: Float = (Math.sqrt((1 - TILT * TILT).toDouble())).toFloat()
 
-    @JvmStatic
-    fun draw(
-        g: GuiGraphicsExtractor,
-        x: Float,
-        y: Float,
-        scale: Float,
-        yaw: Double,
-        index: Int,
-        focus: Float,
-        artwork: Identifier? = null
-    ) {
-        val colors = ThemePreference.theme()
-        val accent = (if (colors == Theme.NEURON) ACCENTS[index % ACCENTS.size] else when (index % 3) {
-            0 -> colors.accent
-            1 -> colors.light
-            else -> colors.secondary
-        })
-        g.pose().pushMatrix().translate(x, y).scale(scale)
-        light(g, HALO, 0, 0, 188, 160, accent, 0.08f + 0.16f * focus)
-        light(g, HALO, 0, 54, 148, 26, accent, 0.24f + 0.26f * focus)
-        light(g, ORBIT, 0, 54, 120, 18, accent, 0.25f + 0.57f * focus)
-        // Project local X, Y and Z onto the GUI. Draw just the three camera-facing planes.
-        val c = Math.cos(yaw).toFloat()
-        // Project local X, Y and Z onto the GUI. Draw just the three camera-facing planes.
-        val s = Math.sin(yaw).toFloat()
-        val front = Math.copySign(1f, c)
-        val side = Math.copySign(1f, -s)
-        if (Math.abs(s) > 0.001) {
-            g.pose().pushMatrix().mul(Matrix3x2f(-side * s, -side * c * TILT, 0f, DOWN, 44 * side * c, -44 * side * s * TILT)).translate(-8f, -45f)
-            edge(g, accent)
+    fun draw(g:GuiGraphicsExtractor,x:Float,y:Float,scale:Float,yaw:Double,index:Int,
+             focus:Float,artwork:Identifier?=null) {
+        val blank=index<0
+        val t=if(blank) ThemePreference.theme() else covers[index%covers.size]
+        val c=cos(yaw).toFloat()
+        val s=sin(yaw).toFloat()
+        val face=if(c<0) -1 else 1
+        val side=if(s>0) -1 else 1
+        val tilt=.26f
+        val down=sqrt(1-tilt*tilt)
+        g.pose().pushMatrix().translate(x,y).scale(scale)
+        g.blit(GuiPipeline.TEXTURED,shadow,-91,46,0f,0f,182,35,182,35,0xcc000000.toInt())
+        if(abs(s)>.001f) {
+            g.pose().pushMatrix().mul(Matrix3x2f(-side*s,-side*c*tilt,0f,down,48*side*c,-48*side*s*tilt))
+                .translate(-7f,-55f)
+            g.fill(0,0,14,110,0xff38434d.toInt())
+            g.fill(1,1,13,109,0xff242b34.toInt())
+            g.fill(6,0,8,110,0xff0b0f16.toInt())
+            for(i in 0..6) {
+                g.fill(0,5+i*3,14,7+i*3,0xff12171f.toInt())
+                g.fill(0,7+i*3,14,8+i*3,0xff495360.toInt())
+            }
+            g.fill(2,92,12,104,0xff141a22.toInt())
             g.pose().popMatrix()
         }
-        g.pose().pushMatrix().mul(Matrix3x2f(c, -s * TILT, s, c * TILT, 0f, -45 * DOWN)).translate(-44f, -8f)
-        top(g, accent)
+        g.pose().pushMatrix().mul(Matrix3x2f(c,-s*tilt,s,c*tilt,0f,-55*down)).translate(-48f,-7f)
+        g.fill(0,0,96,14,0xff67717b.toInt())
+        g.fill(0,6,96,8,0xff1b222d.toInt())
+        g.fill(16,2,80,12,0xff313844.toInt())
+        g.fill(17,3,79,11,0xff171d26.toInt())
+        g.fill(23,5,73,9,t.accent)
         g.pose().popMatrix()
-        if (Math.abs(c) > 0.001) {
-            g.pose().pushMatrix().mul(Matrix3x2f(front * c, -front * s * TILT, 0f, DOWN, 8 * front * s, 8 * front * c * TILT)).translate(-44f, -45f)
-            face(g, accent, c < 0)
-            if (artwork != null && c > 0) {
-                g.fill(10,20,78,70,colors.top)
-                g.blit(GuiPipeline.TEXTURED,artwork,19,20,0f,0f,50,50,50,50)
-                g.fill(10,20,13,70,accent)
-                g.fill(75,20,78,70,accent)
-            }
-            val shade = ((92 * (1 - focus) + 65 * (1 - Math.abs(c)))).toInt()
-            g.fill(0, 0, 88, 90, Theme.alpha(colors.top, shade))
+        if(abs(c)>.001f) {
+            g.pose().pushMatrix().mul(Matrix3x2f(face*c,-face*s*tilt,0f,down,7*face*s,7*face*c*tilt))
+                .translate(-48f,-55f)
+            shell(g,t,blank,face<0,artwork)
+            g.fill(0,0,96,110,Theme.alpha(0x080e19,(110*(1-focus)+66*(1-abs(c))).toInt()))
             g.pose().popMatrix()
         }
         g.pose().popMatrix()
     }
 
-    private fun light(
-        g: GuiGraphicsExtractor,
-        id: Identifier,
-        x: Int,
-        y: Int,
-        w: Int,
-        h: Int,
-        rgb: Int,
-        opacity: Float
-    ) {
-        val tint = (((rgb and 0xffffff)) or ((((opacity * 255)).toInt() shl 24)))
-        g.blit(GuiPipeline.TEXTURED, id, x - w / 2, y - h / 2, 0f, 0f, w, h, w, h, tint)
-    }
-
-    private fun top(g: GuiGraphicsExtractor, accent: Int) {
-        g.fill(0, 0, 88, 16, theme().metal(0xff667f91.toInt()))
-        g.fill(1, 1, 87, 15, theme().metal(0xff45576a.toInt()))
-        g.fill(0, 7, 88, 9, theme().metal(0xff19293c.toInt()))
-        g.fill(20, 3, 68, 13, theme().metal(0xff172536.toInt()))
-        g.fill(22, 5, 66, 11, accent)
-        for (i in 3 until 17 step 4) {
-            g.fill(i, 2, i + 2, 14, theme().metal(0xff243245.toInt()))
-            g.fill(86 - i, 2, 88 - i, 14, theme().metal(0xff243245.toInt()))
+    private fun shell(g:GuiGraphicsExtractor,t:Theme,blank:Boolean,reverse:Boolean,artwork:Identifier?) {
+        val ink=0xff0a0e15.toInt()
+        val light=0xff88909a.toInt()
+        val plastic=0xff38424f.toInt()
+        val paper=0xfff5efda.toInt()
+        g.fill(0,0,96,110,ink)
+        g.fill(0,0,95,108,light)
+        g.fillGradient(1,1,95,108,0xff525e6b.toInt(),0xff242c38.toInt())
+        g.fill(3,3,93,106,plastic)
+        for(x in listOf(2,73)) for(y in 5..17 step 4) {
+            g.fill(x,y, x+21,y+3,ink)
+            g.fill(x,y+2,x+21,y+3,0xff67707b.toInt())
         }
-    }
-
-    private fun edge(g: GuiGraphicsExtractor, accent: Int) {
-        g.fill(0, 0, 16, 90, theme().metal(0xff273849.toInt()))
-        g.fill(2, 1, 14, 89, theme().metal(0xff1c293a.toInt()))
-        g.fill(7, 0, 9, 90, theme().metal(0xff0a1221.toInt()))
-        g.fill(3, 12, 13, 15, accent)
-        for (y in 48 until 81 step 4) {
-            g.fill(2, y, 14, y + 2, theme().metal(0xff0b1421.toInt()))
-            g.fill(2, y + 2, 14, y + 3, theme().metal(0xff45576a.toInt()))
-        }
-    }
-
-    private fun face(g: GuiGraphicsExtractor, accent: Int, reverse: Boolean) {
-        g.fill(0, 0, 88, 90, theme().metal(0xff101928.toInt()))
-        g.fill(0, 0, 87, 88, theme().metal(0xff657c8e.toInt()))
-        g.fill(2, 2, 86, 87, theme().metal(0xff304156.toInt()))
-        g.fill(4, 3, 84, 85, theme().metal(0xff263648.toInt()))
-        for (y in 5 until 15 step 3) {
-            g.fill(4, y, 84, y + 2, theme().metal(0xff111e30.toInt()))
-            g.fill(4, y + 2, 84, y + 3, theme().metal(0xff526579.toInt()))
-        }
-        g.fill(28, 3, 60, 17, theme().metal(0xff263648.toInt()))
-        for (i in 0 until 4) g.fill(37 + 2 * i, 7 + 2 * i, 51 - 2 * i, 9 + 2 * i, accent)
-        g.fill(7, 18, 81, 74, theme().metal(0xff526579.toInt()))
-        g.fill(7, 17, 81, 73, theme().metal(0xff0a1426.toInt()))
-        g.fillGradient(10, 20, 78, 70, theme().metal(0xff101a36.toInt()), accent)
-        // Stepped horizon and foil stripes behind the raised pixel lettering.
-        for (i in 0 until 34) {
-            val y = 61 - Math.max(0, Math.max(11 - Math.abs(i - 6) * 2, 14 - Math.abs(i - 26) * 2))
-            g.fill(10 + 2 * i, y, 12 + 2 * i, 70, theme().metal(0xff122139.toInt()))
-        }
-        g.fill(10, 63, 78, 64, accent)
-        g.fill(10, 66, 78, 67, accent)
-        if (reverse) {
-            g.fill(19, 52, 69, 66, theme().metal(0xffe8eff5.toInt()))
-            for (i in 21 until 66 step 3) g.fill(i, 54, i + 1 + (i % 5) % 2, 64, theme().metal(0xff122139.toInt()))
-        }
-        for (row in 0 until PCO.size) {
-            for (col in 0 until PCO[row].length) {
-                if (PCO[row][col] != '1') continue
-                val x = 19 + col * 3
-                val y = 27 + row * 3
-                g.fill(x, y + 2, x + 4, y + 5, theme().metal(0xff071527.toInt()))
-                g.fill(x, y, x + 3, y + 3, theme().metal(0xfff2ffff.toInt()))
+        // Recessed index tab and a moulded insertion arrow.
+        g.fill(25,3,71,20,0xff28313c.toInt())
+        for(i in 0..4) g.fill(41+i,8+i,55-i,9+i,if(blank) light else t.accent)
+        g.fill(5,22,91,94,0xff606976.toInt())
+        g.fill(5,21,91,93,ink)
+        if(reverse) {
+            g.fill(8,24,88,90,0xff262f3a.toInt())
+            for(i in 0..5) g.fill(16,35+4*i,80-i%3*7,36+4*i,0xff646d78.toInt())
+            g.fill(16,66,80,81,paper)
+            for(i in 0..24) g.fill(19+i*2,68,20+i*2+i%4%2,79,ink)
+        } else if(blank) {
+            g.fill(8,24,88,90,0xff1d2732.toInt())
+            ThemeArt.draw(g,t,8,24,80,66)
+            g.fill(8,24,88,90,Theme.alpha(ink,151))
+            g.fill(36,55,60,59,paper)
+            g.fill(46,45,50,69,paper)
+        } else {
+            if(artwork==null) {
+                ThemeArt.draw(g,t,8,24,80,66)
+            } else {
+                g.fill(8,24,88,90,ink)
+                g.blit(GuiPipeline.TEXTURED,artwork,19,24,0f,0f,58,58,58,58)
             }
+            g.fillGradient(8,60,88,90,Theme.alpha(ink,0),Theme.alpha(ink,224))
+            // Screen-printed initials with a narrow colour register.
+            g.pose().pushMatrix().translate(13f,69f).scale(1.8f)
+            letters.forEachIndexed { j,row ->
+                row.forEachIndexed { i,p -> if(p=='#') g.fill(i,j,i+1,j+1,paper) }
+            }
+            g.pose().popMatrix()
+            for(i in 0..2) g.fill(66+6*i,78,70+6*i,83,listOf(t.secondary,t.accent,paper)[i])
+            g.fill(8,88,88,90,t.accent)
         }
-        for (x in 5..77 step 72) {
-            g.fill(x, 78, x + 6, 84, theme().metal(0xff102032.toInt()))
-            g.fill(x + 1, 79, x + 5, 83, theme().metal(0xff889bab.toInt()))
-            g.fill(x + 1, 80, x + 5, 81, theme().metal(0xff1c2634.toInt()))
+        for(x in listOf(8,82)) {
+            g.fill(x,98,x+6,104,ink)
+            g.fill(x+1,99,x+5,103,light)
+            g.fill(x+1,100,x+5,101,ink)
         }
-        g.fill(15, 77, 73, 90, theme().metal(0xff0a1120.toInt()))
-        for (x in 18 until 72 step 5) {
-            g.fill(x, 80, x + 3, 89, theme().metal(0xffb77b32.toInt()))
-            g.fill(x, 81, x + 3, 86, theme().metal(0xffffd87d.toInt()))
+        g.fill(21,98,75,110,ink)
+        for(x in 24..70 step 5) {
+            g.fill(x,101,x+3,109,0xffa7763d.toInt())
+            g.fill(x,103,x+3,108,0xffefc67e.toInt())
         }
     }
 }

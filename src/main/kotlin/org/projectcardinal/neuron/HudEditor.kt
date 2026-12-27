@@ -44,8 +44,8 @@ class HudEditor(private val parent: Screen) : DeckScreen("HUD LAYOUT") {
             val box=Box(b[0],y,b[2],b[3])
             boxes[name]=box
             val hidden=name in PlayOptions.hidden
-            g.fill(box.x,box.y,box.x+box.w,box.y+box.h,c.panel)
-            g.outline(box.x,box.y,box.w,box.h,if (hidden) c.border else c.accent)
+            surface(g,box.x,box.y,box.w,box.h,if(hidden) c.top else c.panel)
+            g.fill(box.x,box.y,box.x+2,box.y+box.h,if(hidden) c.border else c.accent)
             g.centeredText(font,name + if(hidden) "  /  Off" else "",box.x+box.w/2,box.y+box.h/2-4,if(hidden)c.muted else c.text)
         }
     }
@@ -59,7 +59,7 @@ class HudEditor(private val parent: Screen) : DeckScreen("HUD LAYOUT") {
             dx=x-item.value.x
             dy=y-item.value.y
             drag=item.key
-        } else if (event.button()==1 && !PlayOptions.hidden.add(item.key)) PlayOptions.hidden.remove(item.key)
+        } else if (event.isRightMouse() && !PlayOptions.hidden.add(item.key)) PlayOptions.hidden.remove(item.key)
         return true
     }
 

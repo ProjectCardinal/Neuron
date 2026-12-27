@@ -60,8 +60,8 @@ class ControlsPanel(private val parent: Screen) : DeckScreen("CONTROLS") {
                 val name = Component.translatable(key.name).string
                 val value = key.translatedKeyMessage.string
                 val conflict = !key.isUnbound && bindings.any { it !== key && it.same(key) }
-                val suffix = font.plainSubstrByWidth(value, panelWidth / 3)
-                val label = font.plainSubstrByWidth(name, panelWidth - font.width(suffix) - 39) + "  " + suffix
+                val suffix = font.plainSubstrByWidth(value, (panelWidth - 28) / 2)
+                val label = font.plainSubstrByWidth(name, panelWidth - font.width(suffix) - 37) + "  " + suffix
                 val bind = button(
                     (if (key === editing) "Press a key..." else label),
                     left,
@@ -159,15 +159,15 @@ class ControlsPanel(private val parent: Screen) : DeckScreen("CONTROLS") {
         }
         val key = (if (selected < 0) null else bindings[first() + selected])
         val code = (if (key == null) "" else key.saveString())
-        val label = (if (key == null) "INPUT LAYOUT" else Component.translatable(key.name).string)
+        val label = (if (key == null) "Keyboard & mouse" else Component.translatable(key.name).string)
         g.centeredText(font, font.plainSubstrByWidth(label, left - 12), cx, top + 5, theme().text)
         g.centeredText(font, "${page + 1} / $pages", width - 33, 12, theme().accent)
         val scale = Math.min((left - 14) / 222f, (height - 112) / 114f)
         val plane = Matrix3x2f().translate(cx.toFloat(), cy.toFloat()).scale(scale).mul(Matrix3x2f(1f, -0.12f, 0.35f, 0.86f, 0f, 0f)).translate(-94f, -44f)
         g.pose().pushMatrix().mul(plane)
-        for (i in 8 downTo 0 + 1 step 2) g.outline(-3, i - 4, 195, 97, Theme.alpha(theme().glow, 0x55))
-        g.fill(-3, -4, 192, 93, Theme.alpha(theme().hover, 0xbb))
-        g.outline(-3, -4, 195, 97, theme().accent)
+        g.fill(-4,0,193,98,theme().border)
+        g.fill(-4,-5,193,94,theme().panel)
+        g.fill(-4,-5,193,-4,theme().accent)
         val point = Vector2f(94f, 44f)
         for (r in 0 until ROWS.size) {
             for (i in 0 until ROWS[r].length) {
@@ -189,7 +189,7 @@ class ControlsPanel(private val parent: Screen) : DeckScreen("CONTROLS") {
         cap(g, 155, 21, 14, "L", (code == "key.mouse.left"), point)
         cap(g, 171, 21, 14, "R", (code == "key.mouse.right"), point)
         cap(g, 155, 38, 30, "M", (code == "key.mouse.middle"), point)
-        g.outline(155, 54, 30, 14, theme().glow)
+        g.fill(155,54,185,68,theme().hover)
         g.pose().popMatrix()
         if (selected >= 0) {
             plane.transformPosition(point)
@@ -198,7 +198,11 @@ class ControlsPanel(private val parent: Screen) : DeckScreen("CONTROLS") {
         g.centeredText(font, if (editing == null) "Scroll to browse" else "Esc cancels", cx, row(PAGE) - 7, theme().accent)
         g.centeredText(
             font,
-            (if (editing == null) "R resets a binding" else "Backspace unbinds"),
+            when {
+                behavior -> "Select to change"
+                editing == null -> "R resets a binding"
+                else -> "Backspace unbinds"
+            },
             cx,
             row(PAGE) + 7,
             theme().muted
@@ -214,9 +218,9 @@ class ControlsPanel(private val parent: Screen) : DeckScreen("CONTROLS") {
         hot: Boolean,
         point: Vector2f
     ) {
-        g.fill(x, y + 2, x + w, y + 17, theme().border)
-        g.fill(x, y, x + w, y + 15, (if (hot) theme().accent else theme().panel))
-        g.outline(x, y, w, 15, (if (hot) theme().text else theme().accent))
+        g.fill(x,y+2,x+w-1,y+16,theme().top)
+        g.fill(x,y,x+w-1,y+14,if(hot) theme().accent else theme().hover)
+        g.fill(x,y+13,x+w-1,y+14,if(hot) theme().light else theme().border)
         g.text(font, label, x + (w - font.width(label)) / 2, y + 4, (if (hot) theme().top else theme().text), false)
         if (hot) point.set(x + w / 2f, (y + 7).toFloat())
     }

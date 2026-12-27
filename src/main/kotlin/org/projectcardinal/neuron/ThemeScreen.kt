@@ -16,10 +16,10 @@ class ThemeScreen(private val parent: Screen?) : DeckScreen("Choose your theme")
 
     protected override fun init() {
         val themes = Theme.entries
-        val gap = (width / 54).coerceIn(5, 12)
-        val w = Math.min(126, (width - 20 - gap * (themes.size - 1)) / themes.size)
+        val gap = (width / 52).coerceIn(5, 12)
+        val w = Math.min(126, (width - 26 - gap * (themes.size - 1)) / themes.size)
         var x = (width - themes.size * (w + gap) + gap) / 2
-        cardHeight = Math.min(height - 116, Math.min(172, w + 56))
+        cardHeight = Math.min(height - 116, Math.min(172, w + 64))
         top = (height - cardHeight) / 2
         for (option in themes) {
             addRenderableWidget(card(option, x, w))
@@ -56,22 +56,13 @@ class ThemeScreen(private val parent: Screen?) : DeckScreen("Choose your theme")
     }
 
     override fun extractBackground(g: GuiGraphicsExtractor) {
-        val cx = width / 2
-        g.fillGradient(0, 0, width, height, selected.top, selected.bottom)
-        for (i in 0 until 96) {
-            val x = (i * 197 + 23) % width
-            val y = (i * i * 31 + i * 17) % height
-            g.fill(x, y, x + 1, y + 1, Theme.alpha(selected.accent, 54))
+        super.extractBackground(g)
+        val note=when {
+            saveFailed -> "Could not save. Use this theme for this session?"
+            parent==null -> "You can change this later in Settings."
+            else -> "Select a landscape to preview its colors."
         }
-        val y = top - 48
-        g.fill(cx - 70, y + 3, cx - 37, y + 4, selected.border)
-        g.fill(cx + 37, y + 3, cx + 70, y + 4, selected.border)
-        g.centeredText(font, "N E U R O N", cx, y, selected.accent)
-        g.pose().pushMatrix().translate(cx.toFloat(), (top - 30).toFloat()).scale(1.5f)
-        g.centeredText(font, title, 0, 0, selected.text)
-        g.pose().popMatrix()
-        val note = (if (saveFailed) "Could not save. Use this theme for this session?" else (if (parent == null) "You can change this later in Settings." else "Previewing " + selected.label))
-        g.centeredText(font, note, cx, top + cardHeight + 9, if (saveFailed) ERROR else selected.muted)
+        g.text(font,note,13,top-18,if(saveFailed) ERROR else selected.muted,false)
     }
 
     private fun card(option: Theme, x: Int, w: Int): Button = object : Button(
@@ -87,29 +78,27 @@ class ThemeScreen(private val parent: Screen?) : DeckScreen("Choose your theme")
             val chosen = option === selected
             val hot = isHovered || (isFocused && minecraft.lastInputType.isKeyboard)
             val bottom = top + cardHeight
-            val cx = x + w / 2
-            g.fill(x, top, x + w, bottom, if (hot) option.hover else option.panel)
-            ThemeArt.draw(g, option, x + 3, top + 3, w - 6, cardHeight - 48)
-            g.outline(x, top, w, cardHeight, (if (chosen) option.accent else (if (hot) option.text else option.border)))
-            if (chosen) {
-                g.outline(x + 1, top + 1, w - 2, cardHeight - 2, option.accent)
-                val bx = x + w - 18
-                val by = top + 6
-                g.fill(bx, by, bx + 12, by + 12, option.accent)
-                for (i in 0 until 8) {
-                    val yy = by + 7 - Math.abs(i - 2)
-                    g.fill(bx + i + 2, yy, bx + i + 3, yy + 2, option.top)
+            val c=palette()
+            ThemeArt.draw(g,option,x,top,w,cardHeight-25)
+            val ink=when {
+                chosen -> c.accent
+                hot -> c.text
+                else -> c.muted
+            }
+            val scale=minOf(1f,(w-3f)/maxOf(1,font.width(option.label)))
+            g.pose().pushMatrix().translate(x+w/2f,bottom-16f).scale(scale)
+            g.text(font,option.label,-font.width(option.label)/2,0,ink,false)
+            g.pose().popMatrix()
+            if(chosen) {
+                g.fill(x,top+cardHeight-27,x+w,top+cardHeight-25,ink)
+                val bx=x+w-17
+                g.fill(bx,top+4,bx+13,top+17,ink)
+                for(i in 0..8) {
+                    val y=top+12-kotlin.math.abs(i-3)
+                    g.fill(bx+i+2,y,bx+i+3,y+2,c.top)
                 }
             }
-            if (hot) g.outline(x - 2, top - 2, w + 4, cardHeight + 4, option.text)
-            val scale = minOf(1f, (w - 4f) / maxOf(font.width(option.label), font.width(option.description)))
-            g.pose().pushMatrix().translate(cx.toFloat(), (bottom - 38).toFloat()).scale(scale)
-            g.centeredText(font, option.label, 0, 0, option.text)
-            g.centeredText(font, option.description, 0, 13, option.muted)
-            g.pose().popMatrix()
-            g.fill(cx - 17, bottom - 10, cx - 7, bottom - 7, option.secondary)
-            g.fill(cx - 5, bottom - 10, cx + 5, bottom - 7, option.accent)
-            g.fill(cx + 7, bottom - 10, cx + 17, bottom - 7, option.light)
+            if(hot) g.outline(x-2,top-2,w+4,cardHeight-21,c.text)
         }
     }
 }

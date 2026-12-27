@@ -104,9 +104,16 @@ object Play {
         val mob = TargetLock.target
         if (mob != null && "Target" !in PlayOptions.hidden) {
             val (x,y) = PlayOptions.box("Target",w,h)
-            g.centeredText(f,"< "+f.plainSubstrByWidth(mob.name.string,78)+" >",x+48,y,c.accent)
-            bar(x,y+12,96,mob.health/mob.maxHealth,c.accent)
-            g.outline(w/2-7,h/2-7,14,14,c.accent)
+            DeckScreen.surface(g,x,y,96,18,Theme.alpha(c.top,216))
+            val label = f.plainSubstrByWidth(mob.name.string,88)
+            g.text(f,label,x+48-f.width(label)/2,y+3,c.text,false)
+            bar(x+2,y+13,92,mob.health/mob.maxHealth,c.accent)
+            for (dx in -1..1 step 2) for (dy in -1..1 step 2) {
+                val u = w/2+dx*8
+                val v = h/2+dy*8
+                g.fill(u,v,u-4*dx,v-dy,c.accent)
+                g.fill(u,v,u-dx,v-4*dy,c.accent)
+            }
         }
         val elapsed = p.tickCount-damageAt
         if (elapsed in 0..16) g.centeredText(f,"-"+(hit*10).toInt()/10f,w/2+25,h/2-10-elapsed,c.light)
@@ -114,15 +121,20 @@ object Play {
             val quest = r.str("quest")
             if (quest.isNotBlank() && "Objective" !in PlayOptions.hidden && (mob == null || w>=400)) {
                 val (x,y) = PlayOptions.box("Objective",w,h)
-                g.text(f,"OBJECTIVE",x,y,c.accent)
-                g.text(f,f.plainSubstrByWidth(quest,124),x,y+12,c.text)
+                DeckScreen.surface(g,x,y,124,24,Theme.alpha(c.top,205))
+                g.fill(x,y+2,x+1,y+22,c.accent)
+                g.text(f,"Objective",x+5,y+3,c.accent,false)
+                g.text(f,f.plainSubstrByWidth(quest,115),x+5,y+13,c.text,false)
             }
             if ("Skills" !in PlayOptions.hidden) r.rows("skills",8).take(3).forEachIndexed { i,skill ->
                 val cd = (skill.int("cooldown") - Stage.age).coerceAtLeast(0)
                 val (start,y) = PlayOptions.box("Skills",w,h)
                 val x = start+60*i
-                g.fill(x,y,x+57,y+14,Theme.alpha(c.panel,214))
-                g.text(f,f.plainSubstrByWidth(if (cd==0) skill.str("name") else ((cd+19)/20).toString()+"s",53),x+3,y+3,c.accent)
+                DeckScreen.surface(g,x,y,57,16,Theme.alpha(c.top,210))
+                val name = f.plainSubstrByWidth(if (cd==0) skill.str("name") else ((cd+19)/20).toString()+"s",53)
+                g.text(f,name,x+28-f.width(name)/2,y+3,if (cd==0) c.text else c.muted,false)
+                val ready = 1f - cd.toFloat()/maxOf(1,skill.int("cooldown"))
+                g.fill(x+2,y+14,x+2+(53*ready).toInt(),y+15,c.accent)
             }
         }
         if (Projections.interaction != null) g.centeredText(f,"[ "+use.translatedKeyMessage.string+" ] Interact",w/2,h/2+14,c.light)

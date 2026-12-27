@@ -96,7 +96,7 @@ class SystemPanel(private var page: String) : DeckScreen("SYSTEM") {
             val y = top+i*23
             val offset = if (row.slot in 0 until p.inventory.containerSize) 24 else 0
             if (offset>0) icons.add(row.slot to y)
-            button(font.plainSubstrByWidth(row.label,span-8-offset),left+offset,y,span-offset,false,row.click).active=row.enabled
+            listRow(row.label,left+offset,y,span-offset,row.click).active=row.enabled
         }
         val bottom = height-33
         val side = (span-8)/4
@@ -127,6 +127,10 @@ class SystemPanel(private var page: String) : DeckScreen("SYSTEM") {
         if (page == "system") minecraft.gui.setScreen(null)
         else change("system")
     }
+    override fun extractBackground(g:GuiGraphicsExtractor) {
+        super.extractBackground(g)
+        if(left>0) portrait(g,palette(),left-6,height)
+    }
     override fun extractRenderState(g: GuiGraphicsExtractor) {
         if (!::rig.isInitialized) return
         rig.draw(g,if (Stage.reduced(minecraft)) 0.0 else System.nanoTime()/1e9,PreviewMotion.Frame.PLAYER,yaw)
@@ -140,7 +144,7 @@ class SystemPanel(private var page: String) : DeckScreen("SYSTEM") {
             if (g.mouseX() in left..left+20 && g.mouseY() in y..y+20)
                 g.setTooltipForNextFrame(font,item,g.mouseX(),g.mouseY())
         }
-        g.text(font,font.plainSubstrByWidth(page.uppercase(),span),left,34,theme().accent,false)
+        if(page!="system") g.text(font,font.plainSubstrByWidth(page.replaceFirstChar { it.uppercase() },span),left,34,theme().accent,false)
         g.centeredText(font,font.plainSubstrByWidth(details.ifBlank { p.name.string },left-10),left/2,height-36,theme().text)
         g.centeredText(font,font.plainSubstrByWidth(feedback,left-10),left/2,height-20,theme().accent)
     }

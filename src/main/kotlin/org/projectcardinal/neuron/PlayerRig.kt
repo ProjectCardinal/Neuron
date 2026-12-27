@@ -42,22 +42,7 @@ class PlayerRig(
         this.rotation = rotation
         val ground = top + height - Math.round(2 * scale)
         val r = Math.round(13 * scale)
-        light(g, HALO, cx, top + height / 2, height, height + 30, Theme.alpha(theme().glow, 0x48))
-        light(g, HALO, cx, ground, 3 * r, r, Theme.alpha(theme().accent, 0x99))
-        light(g, ORBIT, cx, ground, 2 * r, r / 2, theme().accent)
-        light(g, ORBIT, cx, ground, 2 * r - 14, r / 2 - 4, Theme.alpha(theme().accent, 0x99))
-        for (i in 0 until 64) {
-            val a = 2 * Math.PI * i / 64 + time * 0.18
-            val x = cx + (Math.round(Math.cos(a) * (r + 4))).toInt()
-            val y = ground + (Math.round(Math.sin(a) * (r / 4 + 2))).toInt()
-            g.fill(
-                x,
-                y,
-                x + (if (i % 8 == 0) 3 else 1),
-                y + 1,
-                (if (i % 8 == 0) theme().light else Theme.alpha(theme().accent, 0x88))
-            )
-        }
+        light(g,HALO,cx,ground+1,3*r,r/2,0xdb000000.toInt())
         val profile = skin.get()
         val model = (if (profile.model() == PlayerModelType.SLIM) slim else wide)
         model.update(client.options, profile, frame)
@@ -93,7 +78,7 @@ class PlayerRig(
         segment(g, x, y, elbow, bend)
         segment(g, elbow, bend, edge - 11, row)
         segment(g, edge - 11, row, edge, row)
-        light(g, HALO, x, y, 26, 26, Theme.alpha(theme().glow, 0xdf))
+        light(g, HALO, x, y, 15, 15, Theme.alpha(theme().glow, 0x90))
         val radius = 4 + (Math.round(Math.sin(time * 4))).toInt()
         g.pose().pushMatrix().translate(x.toFloat(), y.toFloat()).rotate(((Math.PI / 4)).toFloat())
         g.outline(-radius, -radius, radius * 2, radius * 2, theme().accent)
@@ -104,7 +89,6 @@ class PlayerRig(
 
     companion object {
         private val HALO: Identifier = Identifier.fromNamespaceAndPath("neuron", "textures/gui/halo.png")
-        private val ORBIT: Identifier = Identifier.fromNamespaceAndPath("neuron", "textures/gui/orbit.png")
         @JvmField val YAW = 34f
         private val PITCH = -15f
 
@@ -114,10 +98,8 @@ class PlayerRig(
             val dy = endY - y
             val length = (Math.ceil(Math.hypot(dx.toDouble(), dy.toDouble()))).toInt()
             g.pose().pushMatrix().translate(x.toFloat(), y.toFloat()).rotate((Math.atan2(dy.toDouble(), dx.toDouble())).toFloat())
-            g.fill(0, -3, length, 3, Theme.alpha(theme().glow, 0x15))
-            g.fill(0, -2, length, 2, Theme.alpha(theme().glow, 0x44))
-            g.fill(0, -1, length, 1, theme().glow)
-            g.fill(0, -1, length, 0, theme().light)
+            g.fill(0,-1,length,1,Theme.alpha(theme().top,152))
+            g.fill(0,-1,length,0,theme().accent)
             g.pose().popMatrix()
         }
 

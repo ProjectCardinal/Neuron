@@ -42,8 +42,9 @@ object ConnectionState {
         val x = g.guiWidth()/2
         val y = g.guiHeight()/2 - 60
         val caption = if (loading) "Loading world" else last
-        g.fillGradient(x-83,y,x+83,y+30,c.top,c.panel)
-        g.centeredText(client.font,caption,x,y+7,c.text)
+        DeckScreen.surface(g,x-86,y,172,31,c.top)
+        DeckScreen.mark(g,x-78,y+7,c.accent)
+        g.text(client.font,client.font.plainSubstrByWidth(caption,139),x-61,y+7,c.text,false)
         val step = if (Stage.reduced(client)) -1 else ((System.nanoTime()/75_000_000)%20).toInt()
         for (i in 0..19) {
             val px = x-79+i*8
@@ -90,13 +91,31 @@ class CacheScreen(private val parent: Screen) : DeckScreen("DOWNLOADS") {
     override fun extractBackground(g: GuiGraphicsExtractor) {
         super.extractBackground(g)
         val x = width/2
-        g.centeredText(font,"Server packs    " + paths.size + "    /    " + sizes.sum()/1024 + " KiB",x,42,theme().accent)
+        if (paths.isEmpty()) {
+            val y = height/2 - 26
+            val c = theme()
+            g.fill(x-11,y+15,x+11,y+17,c.accent)
+            g.fill(x-1,y-2,x+1,y+11,c.accent)
+            for (i in 0..5) {
+                g.fill(x-1-i,y+10-i,x+1-i,y+12-i,c.accent)
+                g.fill(x-1+i,y+10-i,x+1+i,y+12-i,c.accent)
+            }
+            val label = "No server packs saved"
+            g.text(font,label,x-font.width(label)/2,y+28,c.text,false)
+        } else {
+            val total = (sizes.sum()/1024).toString() + " KiB"
+            g.text(font,"Server packs  " + paths.size,x-140,42,theme().text,false)
+            g.text(font,total,x+140-font.width(total),42,theme().accent,false)
+        }
         paths.indices.drop(page*5).take(5).forEachIndexed { i,n ->
             val y=62+i*21
             g.fill(x-140,y,x+140,y+19,theme().panel)
             g.text(font,paths[n].fileName.toString().take(18),x-132,y+5,theme().text,false)
             g.text(font,(sizes[n]/1024).toString()+" KiB",x+48,y+5,theme().muted,false)
         }
-        g.centeredText(font,message.ifBlank { "Cleared packs download again on join." },x,height-55,theme().muted)
+        val note = message.ifBlank {
+            if (paths.isEmpty()) "Join a server to download its packs." else "Cleared packs download again on join."
+        }
+        g.text(font,note,x-font.width(note)/2,height-55,theme().muted,false)
     }
 }

@@ -13,6 +13,8 @@
     "AtmosphereMixin",
     "PreviewMixin",
     "OptionsParent",
+    "OptionSliderMixin",
+    "CycleStyleMixin",
     "CameraMixin",
     "SkyMixin",
     "FogMixin",

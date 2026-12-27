@@ -50,22 +50,15 @@ class SkinPanel(parent: Screen) : RigScreen(parent, "SKIN") {
                         val w = getWidth()
                         val h = getHeight()
                         val mid = y + h / 2
-                        g.fill(x, y, x + w, y + h, (if (hot) theme().hover else theme().panel))
-                        g.outline(x, y, w, h, (if (hot) theme().accent else theme().border))
-                        g.fill(x, y + 4, x + 2, y + h - 4, (if (enabled) theme().accent else theme().muted))
-                        drawLabel(g, part.getName().string, x + 3, mid - 4, w - 58, theme().text)
-                        g.text(
-                            font,
-                            (if (enabled) "ON" else "OFF"),
-                            x + w - 48,
-                            mid - 4,
-                            (if (enabled) theme().accent else theme().muted),
-                            false
-                        )
-                        val sx = x + w - 26
-                        g.fill(sx, mid - 4, sx + 18, mid + 4, (if (enabled) theme().glow else theme().border))
-                        val knob = sx + (if (enabled) 11 else 1)
-                        g.fill(knob, mid - 3, knob + 6, mid + 3, (if (enabled) theme().text else theme().muted))
+                        val c=theme()
+                        if(hot) surface(g,x,y,w,h,c.hover)
+                        else g.fill(x+6,y+h,x+w-6,y+h+1,Theme.alpha(c.border,118))
+                        val name=font.plainSubstrByWidth(part.getName().string,w-42)
+                        g.text(font,name,x+9,mid-4,if(hot) c.accent else c.text,false)
+                        val sx=x+w-29
+                        surface(g,sx,mid-5,20,10,if(enabled) c.accent else c.border)
+                        val knob=sx+if(enabled) 11 else 2
+                        surface(g,knob,mid-3,7,6,if(enabled) c.top else c.text)
                     }
                 }),
                 target
@@ -110,7 +103,10 @@ class SkinPanel(parent: Screen) : RigScreen(parent, "SKIN") {
 
     override fun extractRenderState(g: GuiGraphicsExtractor) {
         super.extractRenderState(g)
-        g.centeredText(font, (if (rig.hasCape()) "Drag to rotate" else "Drag to rotate  /  No cape"), cx, 34, theme().muted)
+        val hint=if(rig.hasCape()) "Drag to rotate" else "Drag to rotate  /  No cape"
+        g.pose().pushMatrix().translate(cx.toFloat(),35f).scale(.8f)
+        g.text(font,hint,-font.width(hint)/2,0,theme().muted,false)
+        g.pose().popMatrix()
     }
 
     override fun mouseClicked(event: MouseButtonEvent, twice: Boolean): Boolean {

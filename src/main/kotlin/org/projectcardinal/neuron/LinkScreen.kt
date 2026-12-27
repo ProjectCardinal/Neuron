@@ -13,24 +13,37 @@ class LinkScreen : Screen(Component.literal("Neuron")) {
     protected override fun init() {
         if (minecraft.options.screenEffectScale().get() == 0.0) linked = true
         if (!linked || ThemePreference.CLIENT.needsChoice()) return
-        val y = height / 2 + 24
-        addRenderableWidget(action(y, "Cartridges", { button -> minecraft.gui.setScreen(ServersScreen()) })).active = minecraft.allowsMultiplayer()
-        addRenderableWidget(action(y + 28, "Settings", { button -> minecraft.gui.setScreen(SettingsScreen(this)) }))
+        addRenderableWidget(action(menuY,"Cartridges") { minecraft.gui.setScreen(ServersScreen()) })
+            .active=minecraft.allowsMultiplayer()
+        addRenderableWidget(action(menuY+27,"Settings") { minecraft.gui.setScreen(SettingsScreen(this)) })
     }
 
-    private fun action(y: Int, label: String, press: Button.OnPress): Button = object : Button(width / 2 - 84, y, 168, 22, Component.literal(label), press, { labelText -> labelText.get() }) {
-        protected override fun extractContents(g: GuiGraphicsExtractor) {
-            val hot = active && (isHovered || isFocused)
-            val x = getX()
-            val y = getY()
-            g.fill(x, y, x + getWidth(), y + getHeight(), (if (hot) theme().light else theme().panel))
-            g.outline(x, y, getWidth(), getHeight(), (if (hot) theme().text else theme().border))
-            g.fill(x, y + 5, x + 2, y + 17, (if (active) theme().accent else theme().muted))
-            val ink = (if (!active) theme().muted else (if (hot) theme().top else theme().light))
-            g.text(font, label, x + 13, y + 7, ink, false)
-            g.text(font, ">", x + getWidth() - 16, y + 7, ink, false)
+    private val margin get()=(width*.09f).toInt()
+    private val span get()=minOf((width*.37f).toInt(),(height*.63f).toInt(),210)
+    private val menuY get()=height/2+7
+
+    private fun action(y:Int,label:String,press:Button.OnPress):Button =
+        object:Button(margin,y,span,23,Component.literal(label),press,{ it.get() }) {
+            override fun extractContents(g:GuiGraphicsExtractor) {
+                val c=theme()
+                val hot=active && (isHovered || (isFocused && minecraft.lastInputType.isKeyboard))
+                val primary=active && label=="Cartridges"
+                val fill=when {
+                    primary -> if(hot) c.light else c.accent
+                    hot -> c.hover
+                    else -> Theme.alpha(c.panel,229)
+                }
+                val ink=when {
+                    !active -> c.muted
+                    primary -> c.top
+                    hot -> c.light
+                    else -> c.text
+                }
+                DeckScreen.surface(g,x,y,span,23,fill)
+                g.text(font,label,x+11,y+8,ink,false)
+                DeckScreen.arrow(g,x+span-if(hot) 9 else 12,y+11,true,ink)
+            }
         }
-    }
 
     override fun shouldCloseOnEsc(): Boolean = false
 
@@ -66,74 +79,67 @@ class LinkScreen : Screen(Component.literal("Neuron")) {
         return (if (start == 0L) 0.0 else (System.nanoTime() - start) / 1_000_000_000.0)
     }
 
-    override fun extractBackground(g: GuiGraphicsExtractor) {
-        g.fillGradient(0, 0, width, height, theme().top, theme().bottom)
-        for (i in 0 until 84) {
-            val x = (i * 197 + 23) % width
-            val y = (i * i * 31 + i * 17) % height
-            g.fill(x, y, x + 1, y + 1, Theme.alpha(theme().accent, 0x44))
-        }
-        if (linked) {
-            g.text(font, "PROJECTCARDINAL", 14, 14, theme().muted, false)
-            g.text(font, "26.4", width - 14 - font.width("26.4"), 14, theme().muted, false)
+    override fun extractBackground(g:GuiGraphicsExtractor) {
+        val c=theme()
+        g.fill(0,0,width,height,c.top)
+        if(linked || elapsed()>=LinkFlight.COMPASS_START) {
+            ThemeArt.panorama(g,c,width,height)
+            ThemeArt.shade(g,width,height,c.top)
+            g.fillGradient(0,height*3/4,width,height,Theme.alpha(c.top,0),Theme.alpha(c.top,162))
         }
     }
 
-    override fun extractRenderState(g: GuiGraphicsExtractor) {
-        val cx = width / 2
-        val cy = height / 2
-        val time = elapsed()
-        if (!linked) {
-            LinkFlight.draw(g, font, width, height, time)
-            if (time < LinkFlight.COMPASS_START) {
-                g.centeredText(font, "Space to skip", cx, height - 21, theme().muted)
+    override fun extractRenderState(g:GuiGraphicsExtractor) {
+        val c=theme()
+        if(!linked) {
+            val time=elapsed()
+            if(time<LinkFlight.COMPASS_START) {
+                LinkFlight.draw(g,font,width,height,time)
+                g.centeredText(font,"Space to skip",width/2,height-21,c.muted)
                 return
             }
+            val veil=1-LinkFlight.smooth(LinkFlight.COMPASS_START,LinkFlight.DURATION,time)
+            g.fill(0,0,width,height,Theme.alpha(c.top,(255*veil).toInt()))
+            if(veil>.55) return
         }
-        val t = LinkFlight.smooth(LinkFlight.COMPASS_START, LinkFlight.DURATION, time)
-        val settle = 1 - t
-        val center = cy - ((57 * t)).toInt()
-        // Three broken orbits converge into a stationary compass.
-        for (ring in 0 until 3) {
-            val count = 32 + 16 * ring
-            val radius = 16 + 6 * ring + settle * (height * 0.27 + 12 * ring)
-            for (i in 0 until count) {
-                if (i % (count / 4) == 0) continue
-                val a = 2 * Math.PI * (i / count.toDouble() + (if (ring == 1) -1 else 1) * settle)
-                val x = cx + (Math.round(radius * Math.cos(a))).toInt()
-                val y = center + (Math.round(radius * Math.sin(a))).toInt()
-                val size = if (ring == 1) 2 else 1
-                g.fill(
-                    x,
-                    y,
-                    x + size,
-                    y + size,
-                    (if (i < count * t) ((if (ring == 1) theme().accent else theme().muted)) else theme().border)
-                )
-            }
-        }
-        for (i in -11..11) {
-            val span = (11 - Math.abs(i)) / 3
-            g.fill(cx - span, center + i, cx + span + 1, center + i + 1, (if (i < 0) theme().light else theme().accent))
-        }
-        g.fill(cx - 9, center, cx + 10, center + 1, theme().light)
-        if (t > 0.83) {
-            val alpha = (((255 * LinkFlight.smooth(0.83, 1.0, t))).toInt() shl 24)
-            g.pose().pushMatrix().translate(cx.toFloat(), (cy - 18).toFloat()).scale(2f)
-            g.centeredText(font, "N E U R O N", 0, 0, (alpha or ((theme().light and 0xffffff))))
-            g.pose().popMatrix()
-            g.centeredText(
-                font,
-                (if (minecraft.allowsMultiplayer()) "LINK READY" else "Cartridges unavailable"),
-                cx,
-                cy + 6,
-                (alpha or ((theme().accent and 0xffffff)))
-            )
-        }
+        val y=menuY-21-span/5
+        g.pose().pushMatrix().translate(margin.toFloat(),(y-15).toFloat()).scale(.8f)
+        g.text(font,"PROJECT CARDINAL",0,0,c.accent,false)
+        g.pose().popMatrix()
+        wordmark(g,margin,y,span,c.text)
+        if(!minecraft.allowsMultiplayer()) g.text(font,"Multiplayer unavailable",margin,menuY+58,c.text,false)
+        g.pose().pushMatrix().translate(margin.toFloat(),height-20f).scale(.8f)
+        g.text(font,"Minecraft 26.4",0,0,c.muted,false)
+        g.pose().popMatrix()
         super.extractRenderState(g)
     }
 
+    private fun wordmark(g:GuiGraphicsExtractor,x:Int,y:Int,w:Int,color:Int) {
+        g.pose().pushMatrix().translate(x.toFloat(),y.toFloat()).scale(w/64f)
+        for((row,pixels) in logo.withIndex()) {
+            var start=pixels.indexOf('#')
+            while(start>=0) {
+                val end=pixels.indexOf('.',start).let { if(it<0) pixels.length else it }
+                g.fill(start,row,end,row+1,color)
+                start=pixels.indexOf('#',end)
+            }
+        }
+        g.pose().popMatrix()
+    }
+
     companion object {
-        private var linked = false
+        private var linked=false
+        private val logo=arrayOf(
+            "###....##..#########..##.....##..########....#######...###....##",
+            "###....##..#########..##.....##..########....#######...###....##",
+            "####...##..##.........##.....##..##.....##..##.....##..####...##",
+            "#####..##..##.........##.....##..##.....##..##.....##..#####..##",
+            "##.###.##..#######....##.....##..########...##.....##..##.###.##",
+            "##.###.##..#######....##.....##..########...##.....##..##.###.##",
+            "##..#####..##.........##.....##..##..###....##.....##..##..#####",
+            "##...####..##.........##.....##..##...###...##.....##..##...####",
+            "##....###..#########...#######...##....###...#######...##....###",
+            "##....###..#########...#######...##....###...#######...##....###"
+        )
     }
 }
