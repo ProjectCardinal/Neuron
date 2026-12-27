@@ -9,7 +9,10 @@ repositories {
     mavenCentral()
     exclusiveContent {
         forRepository { maven { url = 'https://api.modrinth.com/maven' } }
-        filter { includeModule 'maven.modrinth', 'sodium' }
+        filter {
+            includeModule 'maven.modrinth', 'sodium'
+            includeModule 'maven.modrinth', 'no-chat-restrictions'
+        }
     }
 }
 
@@ -17,6 +20,10 @@ dependencies {
     minecraft 'com.mojang:minecraft:26.4'
     implementation 'net.fabricmc:fabric-loader:0.20.1'
     implementation 'net.fabricmc.fabric-api:fabric-api:0.169.4+26.4'
+    // Keep the development client and the nested Fabric mod on the same 26.4 release.
+    def chatRestrictions = 'maven.modrinth:no-chat-restrictions:Fabric-MC26.4-v1.5.0'
+    runtimeOnly chatRestrictions
+    include chatRestrictions
     // Optional at runtime. Neither Sodium nor its add-ons are bundled.
     compileOnly 'maven.modrinth:sodium:mc26.4-0.9.4-fabric'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.12.2'
@@ -25,7 +32,12 @@ dependencies {
 
 java { toolchain.languageVersion = JavaLanguageVersion.of(25) }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
-test { useJUnitPlatform() }
+test {
+    useJUnitPlatform()
+    def client = tasks.named('jar', Jar).flatMap { it.archiveFile }
+    inputs.file(client)
+    systemProperty 'neuron.clientJar', client.get().asFile.absolutePath
+}
 
 // Gradle's Java argument file needs a quoted classpath for apostrophes on Windows.
 // A space in the test output path makes Gradle quote the entire classpath.

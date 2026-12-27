@@ -5,7 +5,6 @@ import static org.projectcardinal.neuron.ThemePreference.theme;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.multiplayer.SafetyScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 
@@ -22,8 +21,7 @@ public final class LinkScreen extends Screen {
         if (minecraft.options.screenEffectScale().get() == 0) linked = true;
         if (!linked || ThemePreference.CLIENT.needsChoice()) return;
         int y = height / 2 + 24;
-        addRenderableWidget(action(y, "Cartridges", button -> minecraft.gui.setScreen(
-                minecraft.options.skipMultiplayerWarning ? new ServersScreen() : new SafetyScreen(this))))
+        addRenderableWidget(action(y, "Cartridges", button -> minecraft.gui.setScreen(new ServersScreen())))
                 .active = minecraft.allowsMultiplayer();
         addRenderableWidget(action(y + 28, "Settings",
                 button -> minecraft.gui.setScreen(new SettingsScreen(this))));

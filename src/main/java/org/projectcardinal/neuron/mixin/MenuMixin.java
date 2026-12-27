@@ -8,6 +8,7 @@ import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.gui.screens.options.AccessibilityOptionsScreen;
 import net.minecraft.client.gui.screens.options.SkinCustomizationScreen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
+import net.minecraft.client.gui.screens.multiplayer.SafetyScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import org.projectcardinal.neuron.LinkScreen;
 import org.projectcardinal.neuron.ServersScreen;
@@ -33,8 +34,7 @@ abstract class MenuMixin {
         }
         if (screen instanceof TitleScreen || screen instanceof SelectWorldScreen
                 || (screen == null && Minecraft.getInstance().level == null)) return new LinkScreen();
-        // Includes the destination of vanilla's first-use multiplayer warning.
-        if (screen instanceof JoinMultiplayerScreen) return new ServersScreen();
+        if (screen instanceof JoinMultiplayerScreen || screen instanceof SafetyScreen) return new ServersScreen();
         return screen;
     }
 }
