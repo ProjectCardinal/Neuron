@@ -4,12 +4,13 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /** A bounded, per-player snapshot. Durations are relative to the first tick after receipt. */
 record Scene(List<Entry> entries) {
     static final Scene EMPTY = new Scene(List.of());
     record Point(double x, double y, double z) {
-        private static Point read(ByteBuffer b) {
+        static Point read(ByteBuffer b) {
             var p = new Point(b.getDouble(), b.getDouble(), b.getDouble());
             if (!(Math.abs(p.x) <= 30_000_000 && Math.abs(p.z) <= 30_000_000 && Math.abs(p.y) <= 4096)) {
                 throw new IllegalArgumentException("Invalid position");
@@ -33,14 +34,17 @@ record Scene(List<Entry> entries) {
         return null;
     }
 
-    private static String text(ByteBuffer buf, String pattern) {
+    static String text(ByteBuffer buf, Pattern pattern) {
         int n = Byte.toUnsignedInt(buf.get());
         byte[] bytes = new byte[n];
         buf.get(bytes);
         String value = new String(bytes, StandardCharsets.US_ASCII);
-        if (!value.matches(pattern)) throw new IllegalArgumentException("Invalid identifier");
+        if (!pattern.matcher(value).matches()) throw new IllegalArgumentException("Invalid identifier");
         return value;
     }
+
+    static final Pattern DIMENSION = Pattern.compile("[a-z0-9_.-]{1,32}:[a-z0-9_./-]{1,96}");
+    static final Pattern ID = Pattern.compile("[a-z0-9_-]{1,64}");
 
     static Scene decode(byte[] bytes) {
         var buf = ByteBuffer.wrap(bytes);
@@ -50,8 +54,8 @@ record Scene(List<Entry> entries) {
         var entries = new ArrayList<Entry>();
         for (int i = 0; i < count; i++) {
             int type = buf.get();
-            String dimension = text(buf, "[a-z0-9_.-]{1,32}:[a-z0-9_./-]{1,96}");
-            String asset = text(buf, "[a-z0-9_-]{1,64}");
+            String dimension = text(buf, DIMENSION);
+            String asset = text(buf, ID);
             int delay = buf.getInt(), duration = buf.getInt();
             if (delay < 0 || delay > 1_728_000 || duration < 1 || duration > 1_728_000) {
                 throw new IllegalArgumentException("Invalid scene times");
