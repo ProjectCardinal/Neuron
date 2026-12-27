@@ -25,7 +25,7 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
     private val split get() = width - (width / 3).coerceIn(115,180)
     private val bottom get() = height - 34
     private val stacks = mutableMapOf<String,ItemStack>()
-    private data class Spot(val node: Node, val x: Int, val y: Int)
+    private data class Spot(val node: Node, val x: Int, val y: Int, val joint: SkeletonAtlas.Point?)
     private var stamp: List<String> = emptyList()
 
     override fun init() {
@@ -58,25 +58,34 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
         rebuildWidgets()
     }
 
-    private fun fit() { zoom=1.0; panX=0.0; panY=0.0 }
+    private var turning = false
+    private var angle: Double? = null
+    private val startNanos=System.nanoTime()
+    private val time get()=if (Stage.reduced(minecraft)) 0.0 else (System.nanoTime()-startNanos)/1e9
+    private fun yaw(seconds: Double)=angle ?: (.44*sin(seconds*.88))
+
+    private fun fit() {
+        zoom=1.0
+        panX=0.0
+        panY=0.0
+        angle=null
+    }
     private fun inside(x: Double,y: Double) = x>=7 && x<split-4 && y>=34 && y<bottom-2
 
-    private fun spots(): List<Spot> {
-        val t = tree ?: return emptyList()
-        val nodes = t.nodes.takeIf { it.isNotEmpty() } ?: return emptyList()
-        val cells = t.layout.values
-        val minX=cells.minOf { it.column }; val maxX=cells.maxOf { it.column }
-        val minY=cells.minOf { it.row }; val maxY=cells.maxOf { it.row }
-        val dx = ((split-57.0) / max(1,maxX-minX)).coerceIn(35.0,76.0)*zoom
-        val dy = ((bottom-78.0) / max(1,maxY-minY)).coerceIn(32.0,68.0)*zoom
-        val extentX = dx*(maxX-minX)/2
-        val extentY = dy*(maxY-minY)/2
-        panX = panX.coerceIn(-extentX,extentX)
-        panY = panY.coerceIn(-extentY,extentY)
-        return nodes.map { n -> Spot(n,
-            (split/2.0+panX+(t.layout.getValue(n.id).column-(maxX+minX)/2.0)*dx).roundToInt(),
-            ((bottom+31)/2.0+panY+(t.layout.getValue(n.id).row-(maxY+minY)/2.0)*dy).roundToInt()) }
+    private fun projection(t: Mastery.Tree): SkillProjection {
+        val view=SkillProjection(t,split-15,bottom-34,zoom)
+        panX=panX.coerceIn(-view.limitX,view.limitX)
+        panY=panY.coerceIn(-view.limitY,view.limitY)
+        return view
     }
+
+    private fun spots(t: Mastery.Tree, view: SkillProjection) = t.nodes.map { n ->
+        val anchor=view.anchor(n)
+        Spot(n,(split/2.0+panX+anchor.x).roundToInt(),
+            ((bottom+33)/2.0+panY+anchor.y).roundToInt(),anchor.joint)
+    }
+
+    private fun spots()=tree?.let { spots(it,projection(it)) }.orEmpty()
 
     private fun scaleBy(factor: Double,x: Int,y: Int) {
         val next=(zoom*factor).coerceIn(1.0,3.0)
@@ -84,7 +93,7 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
         panX=panX*ratio+(x-split/2)*(1-ratio)
         panY=panY*ratio+(y-(bottom+31)/2)*(1-ratio)
         zoom=next
-        if (next==1.0) fit()
+        if (next==1.0) { panX=0.0; panY=0.0 }
     }
 
     private fun hit(points: List<Spot>,x: Double,y: Double): Spot? {
@@ -109,15 +118,23 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
             val point=hit(spots(),event.x(),event.y())
             if (point!=null) selected=point.node.id
             dragging=true
-        } else fit()
+        } else if (event.isRightMouse()) {
+            turning=true
+            angle=yaw(time)
+        }
         return true
     }
     override fun mouseDragged(event: MouseButtonEvent, dx: Double, dy: Double): Boolean {
+        if (turning) {
+            angle=yaw(time)+dx*.021
+            return true
+        }
         if (!dragging) return super.mouseDragged(event,dx,dy)
         panX+=dx; panY+=dy
         return true
     }
     override fun mouseReleased(event: MouseButtonEvent): Boolean {
+        turning=false
         dragging=false
         return super.mouseReleased(event)
     }
@@ -187,52 +204,128 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
         })
     }
     private val gold = 0xffffcb69.toInt()
-    private fun diamond(g:GuiGraphicsExtractor,x:Int,y:Int,r:Int,color:Int) {
-        g.pose().pushMatrix().translate(x.toFloat(),y.toFloat()).rotate((PI/4).toFloat())
-        g.fill(-r,-r,r,r,color)
+    // Fractional line weights keep the bone and path layers distinct at high GUI scales.
+    private fun stroke(g: GuiGraphicsExtractor,x: Double,y: Double,endX: Double,endY: Double,weight: Double,ink: Int) {
+        val dx=endX-x
+        val dy=endY-y
+        g.pose().pushMatrix().translate(x.toFloat(),y.toFloat()).rotate(atan2(dy,dx).toFloat())
+            .scale((hypot(dx,dy)/100).toFloat(),(weight*.5).toFloat())
+        g.fill(0,-1,100,1,ink)
         g.pose().popMatrix()
     }
 
-    private fun edge(g:GuiGraphicsExtractor,a:Spot,b:Spot,color:Int,lit:Boolean) {
-        val dx=(b.x-a.x).toDouble()
-        val dy=(b.y-a.y-22).toDouble()
-        val d=hypot(dx,dy).roundToInt()
-        g.fill(a.x-1,a.y,a.x+1,a.y+12,color)
-        g.fill(b.x-1,b.y-12,b.x+1,b.y,color)
-        g.pose().pushMatrix().translate(a.x.toFloat(),a.y+11f).rotate(atan2(dy,dx).toFloat())
-        g.fill(0,-3,d,3,alpha(color,if(lit) 36 else 12))
-        g.fill(0,-1,d,1,color)
-        if (lit && !Stage.reduced(minecraft)) {
-            val at=(((System.nanoTime()/1_000_000)%1800)*d/1800).toInt()
-            g.fill(at-2,-1,at+2,1,palette().text)
+    private fun orbit(g: GuiGraphicsExtractor,x: Double,y: Double,rx: Double,ry: Double,ink: Int,segments: Int,
+                      start: Double=0.0,extent: Double=2*PI) {
+        var px=x+rx*cos(start)
+        var py=y+ry*sin(start)
+        for (i in 1..segments) {
+            val a=start+extent*i/segments
+            val u=x+rx*cos(a)
+            val v=y+ry*sin(a)
+            stroke(g,px,py,u,v,.48,ink)
+            px=u
+            py=v
         }
-        g.pose().popMatrix()
-        if (d>18) diamond(g,(a.x+b.x)/2,(a.y+b.y)/2,2,color)
     }
 
-    private fun emblem(g:GuiGraphicsExtractor,p:Spot,hot:Boolean,reachable:Boolean) {
+    private fun field(g: GuiGraphicsExtractor,body: SkeletonAtlas.Pose,seconds: Double) {
+        val c=palette()
+        val s=body.scale
+        val x=body.x
+        val y=body.y+233*s
+        g.fillGradient(7,33,split-4,bottom,c.top,c.bottom)
+        for (i in 0..9) {
+            val r=(300-i*26)*s
+            orbit(g,x,y,r,r,alpha(c.glow,if(i%3==0) 47 else 20),72)
+        }
+        for (i in 0 until 120) {
+            val a=i*PI/60
+            val r=if(i%5==0) 289 else 298
+            stroke(g,x+s*r*cos(a),y+s*r*sin(a),x+s*304*cos(a),y+s*304*sin(a),.6,alpha(c.accent,86))
+        }
+        // A double helix drawn on the same axis as the projected bones.
+        for (j in 0..1) {
+            var px=x
+            var py=y
+            for (i in 0..90) {
+                val a=i*PI/28+j*PI+seconds*.35
+                val u=x+244*s*cos(a)
+                val v=body.y+s*(i*5.5+32*sin(a))
+                if (i>0) stroke(g,px,py,u,v,.6,alpha(c.glow,(47+25*sin(a)).toInt()))
+                if (i%6==0) {
+                    val k=u.roundToInt()
+                    val l=v.roundToInt()
+                    g.fill(k,l,k+1,l+1,alpha(c.accent,110))
+                }
+                px=u
+                py=v
+            }
+        }
+        for (i in 0..40) {
+            val h=42+(bottom-51)*i/40
+            val w=if (i%5==0) 5 else 2
+            g.fill(8,h,8+w,h+1,alpha(c.muted,100))
+            g.fill(split-6-w,h,split-6,h+1,alpha(c.muted,100))
+        }
+        for (i in 0..2) {
+            val r=(111+15*i)*s
+            orbit(g,x,body.y+490*s,r,r*.15,alpha(c.glow,134-42*i),48)
+        }
+        val scan=if (Stage.reduced(minecraft)) null else 249-251*cos(seconds*1.42)
+        if (scan!=null) {
+            val v=body.y+s*scan
+            orbit(g,x,v,s*183,s*19,alpha(c.glow,103),64)
+            stroke(g,x-s*195,v,x+s*195,v,.65,alpha(c.accent,97))
+        }
+        body.draw(g,c,scan)
+    }
+
+    private fun edge(g: GuiGraphicsExtractor,a: Spot,b: Spot,color: Int,lit: Boolean,seconds: Double) {
+        val x=a.x.toDouble()
+        val y=a.y.toDouble()
+        val dx=(b.x-a.x).toDouble()
+        val dy=(b.y-a.y).toDouble()
+        val d=hypot(dx,dy)
+        stroke(g,x,y,x+dx,y+dy,3.2,alpha(color,if(lit) 36 else 14))
+        stroke(g,x,y,x+dx,y+dy,if(lit) 1.05 else .8,color)
+        if (lit && seconds>0 && d>20) {
+            val f=.2+.6*((seconds*.69)%1)
+            stroke(g,x+dx*f,y+dy*f,x+dx*(f+4/d),y+dy*(f+4/d),1.6,palette().text)
+        }
+    }
+
+    private fun emblem(g: GuiGraphicsExtractor,p: Spot,hot: Boolean,reachable: Boolean,seconds: Double) {
         val c=palette()
         val (n,x,y)=p
-        val color=when { n.unique -> gold; n.unlocked -> c.accent; reachable -> c.secondary; else -> c.border }
-        if (hot || n.unlocked) diamond(g,x,y,12,alpha(color,40))
-        if (hot) {
-            diamond(g,x,y,11,c.light)
-            diamond(g,x,y,10,c.top)
+        val color=when { n.unique -> gold; n.unlocked -> c.accent; reachable -> c.secondary; else -> c.muted }
+        val radius=if(hot) 9 else 8
+        g.pose().pushMatrix().translate(x.toFloat(),y.toFloat()).scale(.5f)
+        val r=radius*2
+        for (i in -r until r) {
+            val w=sqrt((r*r)-(i+.5).pow(2)).roundToInt()
+            g.fill(-w,i,w,i+1,c.top)
+            g.fill(-w,i,w,i+1,alpha(color,if (n.unlocked) 40 else 14))
         }
-        diamond(g,x,y,9,color)
-        diamond(g,x,y,8,c.top)
-        diamond(g,x,y,7,if (n.unlocked) alpha(color,68) else c.panel)
-        g.item(icon(n.icon),x-8,y-8)
+        orbit(g,0.0,0.0,r.toDouble(),r.toDouble(),color,32)
+        for (j in 0..2) {
+            val a=2*j*PI/3+if(hot) seconds else -.6
+            orbit(g,0.0,0.0,r+2.0,r+2.0,if(hot) c.text else color,9,a,1.3)
+        }
+        g.pose().popMatrix()
+        if(hot) {
+            for (j in 0..3) {
+                val a=j*PI/2-seconds*.6
+                orbit(g,x.toDouble(),y.toDouble(),11.0,11.0,color,8,a,.88)
+            }
+        }
+        g.pose().pushMatrix().translate(x.toFloat(),y.toFloat()).scale(if(hot) .82f else .71f)
+        g.item(icon(n.icon),-8,-8)
+        g.pose().popMatrix()
         g.nextStratum()
         if (!n.unlocked) {
-            g.fill(x+5,y+5,x+13,y+13,c.top)
-            g.outline(x+7,y+5,4,5,c.muted)
-            g.fill(x+6,y+8,x+12,y+12,if(reachable) c.light else c.muted)
-        }
-        if (n.requires.size>1) {
-            g.fill(x-3,y-14,x+4,y-12,color)
-            g.fill(x-2,y-12,x+3,y-11,color)
-            g.fill(x-1,y-11,x+2,y-10,color)
+            g.fill(x+3,y+2,x+10,y+10,c.top)
+            g.outline(x+5,y+3,3,5,c.muted)
+            g.fill(x+4,y+5,x+9,y+9,if(reachable) c.light else c.muted)
         }
     }
 
@@ -292,19 +385,31 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
         super.extractBackground(g)
         val t=tree ?: return
         val c=palette()
-        val points=spots()
+        val view=projection(t)
+        val points=spots(t,view)
         val focus=(if (mouseMode && !dragging) hit(points,g.mouseX().toDouble(),g.mouseY().toDouble()) else null)
             ?: points.find { it.node.id==selected } ?: points.firstOrNull()
         g.enableScissor(7,33,split-4,bottom)
-        g.fillGradient(7,33,split-4,bottom,alpha(c.panel,126),alpha(c.top,185))
-        val cx=split/2; val cy=(bottom+31)/2
-        for (x in 14 until split step 12) for (y in 39 until bottom step 12)
-            g.fill(x,y,x+1,y+1,alpha(c.muted,50))
-        for (r in listOf(48,87,122)) for (i in 0 until 120) {
-            val a=PI*i/60
-            val x=cx+(cos(a)*r).roundToInt()
-            val y=cy+(sin(a)*r).roundToInt()
-            g.fill(x,y,x+1,y+1,alpha(c.glow,56))
+        val seconds=time
+        val body=SkeletonAtlas.Pose(view.scale,split/2.0+panX,
+            (bottom+33)/2.0+panY-244*view.scale,yaw(seconds))
+        val cx=split/2
+        val cy=(bottom+31)/2
+        field(g,body,seconds)
+        g.nextStratum()
+        for (p in points) {
+            val joint=p.joint ?: continue
+            val x=body.x+body.u(joint)*body.scale
+            val y=body.y+body.v(joint)*body.scale
+            val color=if(p==focus) c.text else alpha(c.accent,128)
+            val steps=max(1,(hypot(p.x-x,p.y-y)/3).roundToInt())
+            for (step in 0 until steps) {
+                val u=(p.x-x)/steps
+                val v=(p.y-y)/steps
+                stroke(g,x+u*step,y+v*step,x+u*(step+.6),y+v*(step+.6),.58,color)
+            }
+            orbit(g,x,y,3.0,3.0,color,18)
+            if(p==focus) orbit(g,x,y,5.0,5.0,c.accent,24)
         }
         val byId=points.associateBy { it.node.id }
         val path=mutableSetOf<String>()
@@ -321,15 +426,33 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
                 p.node.unlocked -> c.accent
                 else -> c.border
             }
-            edge(g,a,p,color,p.node.unlocked)
-            if (t.children[id].orEmpty().size>1) diamond(g,a.x,a.y+13,2,color)
+            edge(g,a,p,color,p.node.unlocked,seconds)
         }
-        for (p in points) emblem(g,p,p==focus,p.node.requires.all { t.byId.getValue(it).unlocked })
+        for (p in points) emblem(g,p,p==focus,p.node.requires.all { t.byId.getValue(it).unlocked },seconds)
+        if (zoom==1.0 && panX==0.0 && panY==0.0 && split>194 && t.nodes.size<=12 &&
+            points.none { it.x<64 && it.y<71 }) {
+            // Count only public skills so the readout cannot hint at undiscovered awards.
+            val total=t.nodes.count { !it.unique }
+            val known=t.nodes.count { !it.unique && it.unlocked }
+            g.pose().pushMatrix().translate(18f,41f).scale(.7f)
+            g.text(font,"LEARNED",0,0,c.muted,false)
+            g.text(font,"$known / $total",0,12,c.light,false)
+            for (i in 0 until total) {
+                g.fill(4*i,25,4*i+3,28,if(i<known) c.accent else c.border)
+            }
+            g.pose().popMatrix()
+        }
+        if (points.none { it.x<75 && it.y>bottom-28 }) {
+            g.pose().pushMatrix().translate(18f,bottom-14f).scale(.7f)
+            val degrees=Math.floorMod(Math.toDegrees(yaw(seconds)).roundToInt()+180,360)-180
+            g.text(font,"$degrees°   /   ${(zoom*100).roundToInt()}%",0,0,c.muted,false)
+            g.pose().popMatrix()
+        }
         g.disableScissor()
         g.nextStratum()
         if (focus!=null) inspect(g,t,focus.node)
         else g.centeredText(font,"No skills yet",cx,cy,c.muted)
-        val help=if (split>=269) "Drag to pan   /   Q E to switch" else "Q E   Switch"
+        val help=if (split>=269) "RMB  Rotate    /    Q E  Switch" else "RMB   Rotate"
         g.text(font,font.plainSubstrByWidth(help,split-102),100,bottom+11,c.muted,false)
     }
 }
