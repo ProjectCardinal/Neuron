@@ -1,5 +1,7 @@
 package org.projectcardinal.neuron;
 
+import static org.projectcardinal.neuron.ThemePreference.theme;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Options;
 import net.minecraft.client.model.Model;
@@ -65,8 +67,8 @@ public final class PreviewModel extends Model.Simple {
             if (cloak != null) draw(collector, pose, cape, cloak, tint);
         }
         if (alpha > 0) {
-            draw(collector, pose, skeleton, WHITE, alpha << 24 | 0xa5f8ff);
-            draw(collector, pose, joints, WHITE, alpha << 24 | 0x17cdff);
+            draw(collector, pose, skeleton, WHITE, Theme.alpha(theme().light, alpha));
+            draw(collector, pose, joints, WHITE, Theme.alpha(theme().glow, alpha));
         }
         pose.popPose();
     }

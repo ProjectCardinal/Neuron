@@ -1,5 +1,7 @@
 package org.projectcardinal.neuron;
 
+import static org.projectcardinal.neuron.ThemePreference.theme;
+
 import java.time.Duration;
 import java.util.List;
 import net.caffeinemc.mods.sodium.client.config.ConfigManager;
@@ -104,9 +106,9 @@ public final class VideoPanel extends RigScreen {
                 @Override protected void extractContents(GuiGraphicsExtractor g) {
                     boolean hot = active && (isHovered() || isFocused());
                     int x = getX(), y = getY();
-                    g.fill(x, y, x + panelWidth, y + 20, hot ? 0xff16415a : 0xff10283d);
-                    g.outline(x, y, panelWidth, 20, hot ? CYAN : 0xff33526c);
-                    drawLabel(g, title + "  " + value(option), x, y + 6, panelWidth, active ? WHITE : MUTED);
+                    g.fill(x, y, x + panelWidth, y + 20, hot ? theme().hover : theme().panel);
+                    g.outline(x, y, panelWidth, 20, hot ? theme().accent : theme().border);
+                    drawLabel(g, title + "  " + value(option), x, y + 6, panelWidth, active ? theme().text : theme().muted);
                 }
             });
         }

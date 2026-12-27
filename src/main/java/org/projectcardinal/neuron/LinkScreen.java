@@ -1,5 +1,7 @@
 package org.projectcardinal.neuron;
 
+import static org.projectcardinal.neuron.ThemePreference.theme;
+
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -8,9 +10,6 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 
 public final class LinkScreen extends Screen {
-    private static final int ICE = 0xffbafaff;
-    private static final int CYAN = 0xff48dfe9;
-    private static final int DIM = 0xff80abbf;
     private static boolean linked;
     private long start;
 
@@ -21,7 +20,7 @@ public final class LinkScreen extends Screen {
     @Override
     protected void init() {
         if (minecraft.options.screenEffectScale().get() == 0) linked = true;
-        if (!linked) return;
+        if (!linked || ThemePreference.CLIENT.needsChoice()) return;
         int y = height / 2 + 24;
         addRenderableWidget(action(y, "Cartridges", button -> minecraft.gui.setScreen(
                 minecraft.options.skipMultiplayerWarning ? new ServersScreen() : new SafetyScreen(this))))
@@ -36,10 +35,10 @@ public final class LinkScreen extends Screen {
             protected void extractContents(GuiGraphicsExtractor g) {
                 boolean hot = active && (isHovered() || isFocused());
                 int x = getX(), y = getY();
-                g.fill(x, y, x + getWidth(), y + getHeight(), hot ? 0xffa7f9ff : 0xff10293d);
-                g.outline(x, y, getWidth(), getHeight(), hot ? 0xffefffff : 0xff36647a);
-                g.fill(x, y + 5, x + 2, y + 17, active ? CYAN : DIM);
-                int ink = !active ? DIM : hot ? 0xff082238 : ICE;
+                g.fill(x, y, x + getWidth(), y + getHeight(), hot ? theme().light : theme().panel);
+                g.outline(x, y, getWidth(), getHeight(), hot ? theme().text : theme().border);
+                g.fill(x, y + 5, x + 2, y + 17, active ? theme().accent : theme().muted);
+                int ink = !active ? theme().muted : hot ? theme().top : theme().light;
                 g.text(font, label, x + 13, y + 7, ink, false);
                 g.text(font, ">", x + getWidth() - 16, y + 7, ink, false);
             }
@@ -59,12 +58,20 @@ public final class LinkScreen extends Screen {
 
     private void finish() {
         linked = true;
-        rebuildWidgets();
+        if (ThemePreference.CLIENT.needsChoice()) {
+            minecraft.gui.setScreen(new ThemeScreen(null));
+        } else {
+            rebuildWidgets();
+        }
     }
 
     @Override
     public void tick() {
-        if (linked || minecraft.gui.overlay() != null) return;
+        if (minecraft.gui.overlay() != null) return;
+        if (linked) {
+            if (ThemePreference.CLIENT.needsChoice()) minecraft.gui.setScreen(new ThemeScreen(null));
+            return;
+        }
         if (start == 0) start = System.nanoTime();
         if (elapsed() >= LinkFlight.DURATION) finish();
     }
@@ -76,15 +83,15 @@ public final class LinkScreen extends Screen {
 
     @Override
     public void extractBackground(GuiGraphicsExtractor g) {
-        g.fillGradient(0, 0, width, height, 0xff06101e, 0xff0d283b);
+        g.fillGradient(0, 0, width, height, theme().top, theme().bottom);
         for (int i = 0; i < 84; i++) {
             int x = (i * 197 + 23) % width;
             int y = (i * i * 31 + i * 17) % height;
-            g.fill(x, y, x + 1, y + 1, 0x445ecfe7);
+            g.fill(x, y, x + 1, y + 1, Theme.alpha(theme().accent, 0x44));
         }
         if (linked) {
-            g.text(font, "PROJECTCARDINAL", 14, 14, DIM, false);
-            g.text(font, "26.4", width - 14 - font.width("26.4"), 14, DIM, false);
+            g.text(font, "PROJECTCARDINAL", 14, 14, theme().muted, false);
+            g.text(font, "26.4", width - 14 - font.width("26.4"), 14, theme().muted, false);
         }
     }
 
@@ -95,7 +102,7 @@ public final class LinkScreen extends Screen {
         if (!linked) {
             LinkFlight.draw(g, font, width, height, time);
             if (time < LinkFlight.COMPASS_START) {
-                g.centeredText(font, "Space to skip", cx, height - 21, DIM);
+                g.centeredText(font, "Space to skip", cx, height - 21, theme().muted);
                 return;
             }
         }
@@ -112,21 +119,21 @@ public final class LinkScreen extends Screen {
                 int x = cx + (int) Math.round(radius * Math.cos(a));
                 int y = center + (int) Math.round(radius * Math.sin(a));
                 int size = ring == 1 ? 2 : 1;
-                g.fill(x, y, x + size, y + size, i < count * t ? (ring == 1 ? CYAN : DIM) : 0xff285068);
+                g.fill(x, y, x + size, y + size, i < count * t ? (ring == 1 ? theme().accent : theme().muted) : theme().border);
             }
         }
         for (int i = -11; i <= 11; i++) {
             int span = (11 - Math.abs(i)) / 3;
-            g.fill(cx - span, center + i, cx + span + 1, center + i + 1, i < 0 ? ICE : CYAN);
+            g.fill(cx - span, center + i, cx + span + 1, center + i + 1, i < 0 ? theme().light : theme().accent);
         }
-        g.fill(cx - 9, center, cx + 10, center + 1, ICE);
+        g.fill(cx - 9, center, cx + 10, center + 1, theme().light);
         if (t > .83) {
             int alpha = (int) (255 * LinkFlight.smooth(.83, 1, t)) << 24;
             g.pose().pushMatrix().translate(cx, cy - 18).scale(2f);
-            g.centeredText(font, "N E U R O N", 0, 0, alpha | (ICE & 0xffffff));
+            g.centeredText(font, "N E U R O N", 0, 0, alpha | (theme().light & 0xffffff));
             g.pose().popMatrix();
             g.centeredText(font, minecraft.allowsMultiplayer() ? "LINK READY" : "Cartridges unavailable",
-                    cx, cy + 6, alpha | (CYAN & 0xffffff));
+                    cx, cy + 6, alpha | (theme().accent & 0xffffff));
         }
         super.extractRenderState(g);
     }

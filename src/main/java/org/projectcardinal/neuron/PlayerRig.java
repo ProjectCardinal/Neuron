@@ -1,5 +1,7 @@
 package org.projectcardinal.neuron;
 
+import static org.projectcardinal.neuron.ThemePreference.theme;
+
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -50,15 +52,15 @@ final class PlayerRig {
         this.rotation = rotation;
         int ground = top + height - Math.round(2 * scale);
         int r = Math.round(13 * scale);
-        light(g, HALO, cx, top + height / 2, height, height + 30, 0x4837cffe);
-        light(g, HALO, cx, ground, 3 * r, r, 0x9942dbea);
-        light(g, ORBIT, cx, ground, 2 * r, r / 2, 0xff54fdff);
-        light(g, ORBIT, cx, ground, 2 * r - 14, r / 2 - 4, 0x9951edff);
+        light(g, HALO, cx, top + height / 2, height, height + 30, Theme.alpha(theme().glow, 0x48));
+        light(g, HALO, cx, ground, 3 * r, r, Theme.alpha(theme().accent, 0x99));
+        light(g, ORBIT, cx, ground, 2 * r, r / 2, theme().accent);
+        light(g, ORBIT, cx, ground, 2 * r - 14, r / 2 - 4, Theme.alpha(theme().accent, 0x99));
         for (int i = 0; i < 64; i++) {
             double a = 2 * Math.PI * i / 64 + time * .18;
             int x = cx + (int) Math.round(Math.cos(a) * (r + 4));
             int y = ground + (int) Math.round(Math.sin(a) * (r / 4 + 2));
-            g.fill(x, y, x + (i % 8 == 0 ? 3 : 1), y + 1, i % 8 == 0 ? 0xffa9ffff : 0x8854cbd9);
+            g.fill(x, y, x + (i % 8 == 0 ? 3 : 1), y + 1, i % 8 == 0 ? theme().light : Theme.alpha(theme().accent, 0x88));
         }
         PlayerSkin profile = skin.get();
         PreviewModel model = profile.model() == PlayerModelType.SLIM ? slim : wide;
@@ -84,22 +86,22 @@ final class PlayerRig {
         segment(g, x, y, elbow, bend);
         segment(g, elbow, bend, edge - 11, row);
         segment(g, edge - 11, row, edge, row);
-        light(g, HALO, x, y, 26, 26, 0xdf00deff);
+        light(g, HALO, x, y, 26, 26, Theme.alpha(theme().glow, 0xdf));
         int radius = 4 + (int) Math.round(Math.sin(time * 4));
         g.pose().pushMatrix().translate(x, y).rotate((float) (Math.PI / 4));
-        g.outline(-radius, -radius, radius * 2, radius * 2, 0xff6efbff);
+        g.outline(-radius, -radius, radius * 2, radius * 2, theme().accent);
         g.pose().popMatrix();
         g.fill(x - 1, y - 1, x + 1, y + 1, 0xffffffff);
-        g.fill(edge - 3, row - 2, edge + 1, row + 2, 0xffbaffff);
+        g.fill(edge - 3, row - 2, edge + 1, row + 2, theme().light);
     }
 
     static void segment(GuiGraphicsExtractor g, int x, int y, int endX, int endY) {
         int dx = endX - x, dy = endY - y, length = (int) Math.ceil(Math.hypot(dx, dy));
         g.pose().pushMatrix().translate(x, y).rotate((float) Math.atan2(dy, dx));
-        g.fill(0, -3, length, 3, 0x1500c9ff);
-        g.fill(0, -2, length, 2, 0x4400beff);
-        g.fill(0, -1, length, 1, 0xff12cfff);
-        g.fill(0, -1, length, 0, 0xffbcffff);
+        g.fill(0, -3, length, 3, Theme.alpha(theme().glow, 0x15));
+        g.fill(0, -2, length, 2, Theme.alpha(theme().glow, 0x44));
+        g.fill(0, -1, length, 1, theme().glow);
+        g.fill(0, -1, length, 0, theme().light);
         g.pose().popMatrix();
     }
 

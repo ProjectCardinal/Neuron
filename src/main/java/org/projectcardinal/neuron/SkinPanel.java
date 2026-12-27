@@ -1,5 +1,7 @@
 package org.projectcardinal.neuron;
 
+import static org.projectcardinal.neuron.ThemePreference.theme;
+
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -40,15 +42,15 @@ public final class SkinPanel extends RigScreen {
                     boolean enabled = o.isModelPartEnabled(part);
                     boolean hot = isHovered() || (isFocused() && minecraft.getLastInputType().isKeyboard());
                     int x = getX(), y = getY(), w = getWidth(), h = getHeight(), mid = y + h / 2;
-                    g.fill(x, y, x + w, y + h, hot ? 0xff15415a : 0xff10283d);
-                    g.outline(x, y, w, h, hot ? CYAN : 0xff285269);
-                    g.fill(x, y + 4, x + 2, y + h - 4, enabled ? CYAN : MUTED);
-                    drawLabel(g, part.getName().getString(), x + 3, mid - 4, w - 58, WHITE);
-                    g.text(font, enabled ? "ON" : "OFF", x + w - 48, mid - 4, enabled ? CYAN : MUTED, false);
+                    g.fill(x, y, x + w, y + h, hot ? theme().hover : theme().panel);
+                    g.outline(x, y, w, h, hot ? theme().accent : theme().border);
+                    g.fill(x, y + 4, x + 2, y + h - 4, enabled ? theme().accent : theme().muted);
+                    drawLabel(g, part.getName().getString(), x + 3, mid - 4, w - 58, theme().text);
+                    g.text(font, enabled ? "ON" : "OFF", x + w - 48, mid - 4, enabled ? theme().accent : theme().muted, false);
                     int sx = x + w - 26;
-                    g.fill(sx, mid - 4, sx + 18, mid + 4, enabled ? 0xff258b99 : 0xff405870);
+                    g.fill(sx, mid - 4, sx + 18, mid + 4, enabled ? theme().glow : theme().border);
                     int knob = sx + (enabled ? 11 : 1);
-                    g.fill(knob, mid - 3, knob + 6, mid + 3, enabled ? WHITE : MUTED);
+                    g.fill(knob, mid - 3, knob + 6, mid + 3, enabled ? theme().text : theme().muted);
                 }
             }), target);
         }
@@ -85,7 +87,7 @@ public final class SkinPanel extends RigScreen {
 
     @Override public void extractRenderState(GuiGraphicsExtractor g) {
         super.extractRenderState(g);
-        g.centeredText(font, rig.hasCape() ? "Drag to rotate" : "Drag to rotate  /  No cape", cx, 34, MUTED);
+        g.centeredText(font, rig.hasCape() ? "Drag to rotate" : "Drag to rotate  /  No cape", cx, 34, theme().muted);
     }
 
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean twice) {

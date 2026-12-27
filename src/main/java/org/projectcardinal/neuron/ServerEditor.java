@@ -1,5 +1,7 @@
 package org.projectcardinal.neuron;
 
+import static org.projectcardinal.neuron.ThemePreference.theme;
+
 import java.io.IOException;
 import java.security.GeneralSecurityException;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -103,9 +105,9 @@ final class ServerEditor extends DeckScreen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor g) {
         int x = left(), y = top();
-        g.text(font, "Server name", x, y - 11, WHITE, false);
-        g.text(font, "Server address", x, y + 27, WHITE, false);
-        g.text(font, original != null && original.pinned() ? "Network remembered" : "Confirm trust on first connection.", x, y + 71, MUTED, false);
+        g.text(font, "Server name", x, y - 11, theme().text, false);
+        g.text(font, "Server address", x, y + 27, theme().text, false);
+        g.text(font, original != null && original.pinned() ? "Network remembered" : "Confirm trust on first connection.", x, y + 71, theme().muted, false);
         if (error != null) g.text(font, font.plainSubstrByWidth(error, 258), x, y + 92, ERROR, false);
         super.extractRenderState(g);
     }

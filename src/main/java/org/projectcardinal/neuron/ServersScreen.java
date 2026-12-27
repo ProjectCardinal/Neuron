@@ -1,5 +1,7 @@
 package org.projectcardinal.neuron;
 
+import static org.projectcardinal.neuron.ThemePreference.theme;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import java.io.IOException;
 import java.security.GeneralSecurityException;
@@ -226,19 +228,24 @@ public final class ServersScreen extends DeckScreen {
             Cartridge.draw(g, x, centerY(), scale, rotation, i, focus);
             if (Math.abs(dx) >= .95 && !entries.isEmpty()) {
                 String name = font.plainSubstrByWidth(entries.get(i).label(), (int) (spacing() * .76));
-                g.centeredText(font, name, Math.round(x), Math.round(centerY() + scale * 67), MUTED);
+                g.centeredText(font, name, Math.round(x), Math.round(centerY() + scale * 67), theme().muted);
             }
         }
         if (entries.isEmpty()) {
             g.centeredText(font, error == null ? "Add your first server" : error, cx, height - 64,
-                    error == null ? WHITE : ERROR);
+                    error == null ? theme().text : ERROR);
         } else {
             String count = (selected + 1) + " / " + entries.size();
-            g.centeredText(font, status.label, cx, 12, status.color);
-            g.text(font, count, width - 16 - font.width(count), 12, CYAN, false);
-            g.centeredText(font, current().label(), cx, height - 76, WHITE);
-            g.centeredText(font, font.plainSubstrByWidth(current().address(), width - 40), cx, height - 63, MUTED);
-            g.centeredText(font, "Joining shares your mod list and installs server packs.", cx, height - 49, CYAN);
+            int color = switch (status) {
+                case NEW, CHECKING -> theme().accent;
+                case OFFLINE -> theme().muted;
+                default -> status.color;
+            };
+            g.centeredText(font, status.label, cx, 12, color);
+            g.text(font, count, width - 16 - font.width(count), 12, theme().accent, false);
+            g.centeredText(font, current().label(), cx, height - 76, theme().text);
+            g.centeredText(font, font.plainSubstrByWidth(current().address(), width - 40), cx, height - 63, theme().muted);
+            g.centeredText(font, "Joining shares your mod list and installs server packs.", cx, height - 49, theme().accent);
         }
         super.extractRenderState(g);
     }

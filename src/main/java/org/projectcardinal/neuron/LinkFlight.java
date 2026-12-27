@@ -44,7 +44,7 @@ final class LinkFlight {
     }
 
     private static int tint(int rgb, double alpha) {
-        return (int) (255 * Math.clamp(alpha, 0, 1)) << 24 | rgb;
+        return Theme.alpha(ThemePreference.theme().flight(rgb), (int) (255 * Math.clamp(alpha, 0, 1)));
     }
 
     // The three textures are just opacity masks. All motion and projection happen here.

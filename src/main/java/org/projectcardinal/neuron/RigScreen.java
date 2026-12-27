@@ -1,5 +1,7 @@
 package org.projectcardinal.neuron;
 
+import static org.projectcardinal.neuron.ThemePreference.theme;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -62,19 +64,19 @@ abstract class RigScreen extends DeckScreen {
             @Override protected void extractContents(GuiGraphicsExtractor g) {
                 boolean hot = active && (isHovered() || (isFocused() && minecraft.getLastInputType().isKeyboard()));
                 int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-                int ink = !active ? MUTED : hot ? 0xff051729 : WHITE;
-                int body = hot ? 0xff70f5ff : 0xff10283d;
-                int trim = hot ? WHITE : 0xff285269;
+                int ink = !active ? theme().muted : hot ? theme().top : theme().text;
+                int body = hot ? theme().accent : theme().panel;
+                int trim = hot ? theme().text : theme().border;
                 g.fill(x, y, x + w - 5, y + h, body);
                 for (int j = 0; j < 5; j++) g.fill(x + w - 5 + j, y + j + 1, x + w - 4 + j, y + h, body);
                 g.fill(x, y, x + w - 5, y + 1, trim);
                 g.fill(x, y + h - 1, x + w, y + h, trim);
-                g.fill(x, y + 4, x + 2, y + h - 4, hot ? WHITE : CYAN);
+                g.fill(x, y + 4, x + 2, y + h - 4, hot ? theme().text : theme().accent);
                 int mid = y + h / 2;
-                icon(g, part, x + 15, mid, hot ? ink : CYAN);
-                g.fill(x + 28, y + 4, x + 29, y + h - 4, hot ? 0x44204060 : 0xff30506a);
+                icon(g, part, x + 15, mid, hot ? ink : theme().accent);
+                g.fill(x + 28, y + 4, x + 29, y + h - 4, hot ? Theme.alpha(theme().top, 0x44) : theme().border);
                 g.text(font, getMessage(), x + 37, mid - 4, ink, false);
-                g.text(font, ">", x + w - 13, mid - 4, hot ? ink : MUTED, false);
+                g.text(font, ">", x + w - 13, mid - 4, hot ? ink : theme().muted, false);
             }
         }), part);
     }
@@ -127,15 +129,15 @@ abstract class RigScreen extends DeckScreen {
 
     @Override public void extractBackground(GuiGraphicsExtractor g) {
         super.extractBackground(g);
-        g.text(font, "PROJECTCARDINAL", width - 16 - font.width("PROJECTCARDINAL"), 12, MUTED, false);
+        g.text(font, "PROJECTCARDINAL", width - 16 - font.width("PROJECTCARDINAL"), 12, theme().muted, false);
         int floor = height / 2 + span / 4;
         g.enableScissor(0, floor, left - 4, height);
         for (int i = -16; i <= 16; i++) {
             g.pose().pushMatrix().translate(cx + i * 14, floor).rotate((float) Math.atan2(height - floor, i * 15));
-            g.fill(0, 0, height, 1, 0x163aa7ca);
+            g.fill(0, 0, height, 1, Theme.alpha(theme().glow, 0x16));
             g.pose().popMatrix();
         }
-        for (int i = 0; floor + i * i < height; i++) g.fill(0, floor + i*i, left, floor + i*i + 1, 0x193aa7ca);
+        for (int i = 0; floor + i * i < height; i++) g.fill(0, floor + i*i, left, floor + i*i + 1, Theme.alpha(theme().glow, 0x19));
         g.disableScissor();
         int mid = height / 2;
         for (int side : new int[]{-1, 1}) {
@@ -143,7 +145,7 @@ abstract class RigScreen extends DeckScreen {
             for (int i = -8; i <= 8; i++) {
                 int y = mid + i * span / 18;
                 int len = i % 4 == 0 ? 6 : 2;
-                g.fill(x - len / 2, y, x + len / 2, y + 1, i == 0 ? CYAN : 0xff315e77);
+                g.fill(x - len / 2, y, x + len / 2, y + 1, i == 0 ? theme().accent : theme().border);
             }
         }
     }
@@ -162,7 +164,7 @@ abstract class RigScreen extends DeckScreen {
         Target target = links.get(selected);
         rig.draw(g, time, camera(target), rotation(target, reducedMotion));
         g.nextStratum();
-        g.centeredText(font, minecraft.getGameProfile().name(), cx, height - 17, WHITE);
+        g.centeredText(font, minecraft.getGameProfile().name(), cx, height - 17, theme().text);
         super.extractRenderState(g);
         if (selected != null) {
             rig.link(g, target, selected.getX(), selected.getY() + selected.getHeight() / 2, time);

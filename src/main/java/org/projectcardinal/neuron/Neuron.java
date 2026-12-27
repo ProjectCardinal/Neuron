@@ -2,6 +2,7 @@ package org.projectcardinal.neuron;
 
 import org.projectcardinal.neuron.mixin.ServerAccess;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.client.networking.v1.ClientConfigurationConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientConfigurationNetworking;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -31,6 +32,7 @@ public final class Neuron implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        ThemePreference.CLIENT.load(FabricLoader.getInstance().getConfigDir());
         ScenePlayer.register();
         PayloadTypeRegistry.clientboundConfiguration().register(Frame.TYPE, Frame.CODEC);
         PayloadTypeRegistry.serverboundConfiguration().register(Frame.TYPE, Frame.CODEC);

@@ -1,5 +1,7 @@
 package org.projectcardinal.neuron;
 
+import static org.projectcardinal.neuron.ThemePreference.theme;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -140,15 +142,15 @@ final class ControlsPanel extends DeckScreen {
         var key = selected < 0 ? null : bindings[first() + selected];
         String code = key == null ? "" : key.saveString();
         String label = key == null ? "INPUT LAYOUT" : Component.translatable(key.getName()).getString();
-        g.centeredText(font, font.plainSubstrByWidth(label, left - 12), cx, top + 5, WHITE);
-        g.centeredText(font, (page + 1) + " / " + pages, width - 33, 12, CYAN);
+        g.centeredText(font, font.plainSubstrByWidth(label, left - 12), cx, top + 5, theme().text);
+        g.centeredText(font, (page + 1) + " / " + pages, width - 33, 12, theme().accent);
         float scale = Math.min((left - 14) / 222f, (height - 112) / 114f);
         Matrix3x2f plane = new Matrix3x2f().translate(cx, cy).scale(scale)
                 .mul(new Matrix3x2f(1, -.12f, .35f, .86f, 0, 0)).translate(-94, -44);
         g.pose().pushMatrix().mul(plane);
-        for (int i = 8; i > 0; i -= 2) g.outline(-3, i - 4, 195, 97, 0x5531bfee);
-        g.fill(-3, -4, 192, 93, 0xbb07354c);
-        g.outline(-3, -4, 195, 97, CYAN);
+        for (int i = 8; i > 0; i -= 2) g.outline(-3, i - 4, 195, 97, Theme.alpha(theme().glow, 0x55));
+        g.fill(-3, -4, 192, 93, Theme.alpha(theme().hover, 0xbb));
+        g.outline(-3, -4, 195, 97, theme().accent);
         Vector2f point = new Vector2f(94, 44);
         for (int r = 0; r < ROWS.length; r++) {
             for (int i = 0; i < ROWS[r].length(); i++) {
@@ -163,21 +165,21 @@ final class ControlsPanel extends DeckScreen {
         cap(g, 155, 21, 14, "L", code.equals("key.mouse.left"), point);
         cap(g, 171, 21, 14, "R", code.equals("key.mouse.right"), point);
         cap(g, 155, 38, 30, "M", code.equals("key.mouse.middle"), point);
-        g.outline(155, 54, 30, 14, 0xff429db9);
+        g.outline(155, 54, 30, 14, theme().glow);
         g.pose().popMatrix();
         if (selected >= 0) {
             plane.transformPosition(point);
             PlayerRig.segment(g, Math.round(point.x), Math.round(point.y), left, row(selected) + 10);
         }
-        g.centeredText(font, editing == null ? "Scroll to browse" : "Esc cancels", cx, row(PAGE) - 7, CYAN);
-        g.centeredText(font, editing == null ? "R resets a binding" : "Backspace unbinds", cx, row(PAGE) + 7, MUTED);
+        g.centeredText(font, editing == null ? "Scroll to browse" : "Esc cancels", cx, row(PAGE) - 7, theme().accent);
+        g.centeredText(font, editing == null ? "R resets a binding" : "Backspace unbinds", cx, row(PAGE) + 7, theme().muted);
     }
 
     private void cap(GuiGraphicsExtractor g, int x, int y, int w, String label, boolean hot, Vector2f point) {
-        g.fill(x, y + 2, x + w, y + 17, 0xff086080);
-        g.fill(x, y, x + w, y + 15, hot ? CYAN : 0xff0c293e);
-        g.outline(x, y, w, 15, hot ? WHITE : 0xff39bcdd);
-        g.text(font, label, x + (w - font.width(label)) / 2, y + 4, hot ? 0xff08263c : WHITE, false);
+        g.fill(x, y + 2, x + w, y + 17, theme().border);
+        g.fill(x, y, x + w, y + 15, hot ? theme().accent : theme().panel);
+        g.outline(x, y, w, 15, hot ? theme().text : theme().accent);
+        g.text(font, label, x + (w - font.width(label)) / 2, y + 4, hot ? theme().top : theme().text, false);
         if (hot) point.set(x + w / 2f, y + 7);
     }
 }

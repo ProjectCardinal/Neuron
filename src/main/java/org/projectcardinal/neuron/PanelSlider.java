@@ -1,5 +1,7 @@
 package org.projectcardinal.neuron;
 
+import static org.projectcardinal.neuron.ThemePreference.theme;
+
 import java.util.function.DoubleConsumer;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -25,12 +27,12 @@ final class PanelSlider extends AbstractSliderButton {
     @Override public void extractWidgetRenderState(GuiGraphicsExtractor g) {
         boolean hot = active && (isHovered() || isFocused());
         int x = getX(), y = getY(), w = getWidth();
-        g.fill(x, y, x + w, y + 20, hot ? 0xff16415a : 0xff10283d);
-        g.outline(x, y, w, 20, hot ? DeckScreen.CYAN : 0xff33526c);
+        g.fill(x, y, x + w, y + 20, hot ? theme().hover : theme().panel);
+        g.outline(x, y, w, 20, hot ? theme().accent : theme().border);
         int end = x + 4 + (int) Math.round((w - 8) * value);
-        g.fill(x + 4, y + 16, x + w - 4, y + 17, 0xff44627a);
-        g.fill(x + 4, y + 16, end, y + 17, DeckScreen.CYAN);
-        g.fill(end - 1, y + 14, end + 1, y + 19, DeckScreen.WHITE);
-        panel.drawLabel(g, getMessage().getString(), x, y + 4, w, active ? DeckScreen.WHITE : DeckScreen.MUTED);
+        g.fill(x + 4, y + 16, x + w - 4, y + 17, theme().border);
+        g.fill(x + 4, y + 16, end, y + 17, theme().accent);
+        g.fill(end - 1, y + 14, end + 1, y + 19, theme().text);
+        panel.drawLabel(g, getMessage().getString(), x, y + 4, w, active ? theme().text : theme().muted);
     }
 }
