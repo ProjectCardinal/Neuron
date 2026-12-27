@@ -43,7 +43,7 @@ class Neuron : ClientModInitializer {
         PayloadTypeRegistry.serverboundConfiguration().register(Frame.TYPE, Frame.CODEC)
         PayloadTypeRegistry.serverboundConfiguration().register(ModReport.TYPE, ModReport.CODEC)
         ClientConfigurationConnectionEvents.INIT.register { listener, client ->
-            client.execute { ScenePlayer.reset(); Stage.reset() }
+            client.execute { ScenePlayer.reset(); Stage.disconnect() }
             val server = (listener as ServerAccess).neuronServer() as? Gateway ?: return@register
             ConnectionState.last = "Authenticating"
             server.link = Link(server.entry, client.user.profileId, DeckScreen.FILE)

@@ -14,6 +14,7 @@ class SystemPanel(private var page: String) : DeckScreen("SYSTEM") {
     private var top = 0
     private var limit = 0
     private var feedback = ""
+    private var progress: Mastery? = null
     private var version = 0
     private var yaw = PlayerRig.YAW
     private lateinit var rig: PlayerRig
@@ -36,6 +37,7 @@ class SystemPanel(private var page: String) : DeckScreen("SYSTEM") {
     override fun init() {
         val p = minecraft.player ?: return
         val stage = Stage.data
+        progress = Stage.mastery
         version = stage?.revision ?: 0
         icons.clear()
         span = minOf(222,width/2-18)
@@ -49,7 +51,7 @@ class SystemPanel(private var page: String) : DeckScreen("SYSTEM") {
                 rows.add(Row("Character") { change("character") })
                 rows.add(Row("Equipment") { change("equipment") })
                 rows.add(Row("Inventory") { change("inventory") })
-                if (Stage.root.rows("characters",12).isNotEmpty()) rows.add(Row("Switch character") { change("characters") })
+                if (progress != null) rows.add(Row("Skill trees") { change("mastery") })
                 if (Stage.root.has("skills")) rows.add(Row("Skills") { change("skills") })
                 stage?.panels?.forEach { panel -> rows.add(Row(panel.str("title")) { change(panel.id("id")) }) }
                 rows.add(Row("Settings") { minecraft.gui.setScreen(SettingsScreen(this)) })
@@ -57,16 +59,12 @@ class SystemPanel(private var page: String) : DeckScreen("SYSTEM") {
                 rows.add(Row("Log out") { change("logout") })
             }
             "logout" -> rows.add(Row("Confirm log out") { minecraft.disconnectWithSavingScreen() })
-            "characters" -> Stage.root.rows("characters",12).forEach { c ->
-                rows.add(Row(c.str("name")) {
-                    details = c.str("details")
-                    feedback = "Select again to confirm"
-                    if (selection == c.id("id")) { send(selection); selection = "" }
-                    else selection = c.id("id")
-                })
+            "mastery" -> progress?.trees?.forEach { tree ->
+                val rank = if (tree.level == 1000) "MAX" else "Lv. " + tree.level
+                rows.add(Row(tree.name + "   /   " + rank) { change("tree/" + tree.id) })
             }
             "character" -> {
-                val lines = listOf(Stage.root.str("character").ifBlank { p.name.string }, Stage.root.str("title"),
+                val lines = listOf(p.name.string, Stage.root.str("title"),
                     Stage.root.str("floor"), "Level  " + p.experienceLevel,
                     "Health  " + p.health.toInt() + " / " + p.maxHealth.toInt(),
                     "Armour  " + p.armorValue, Stage.root.str("quest"))
@@ -92,7 +90,23 @@ class SystemPanel(private var page: String) : DeckScreen("SYSTEM") {
                     }
                 }
             }
-            else -> stage?.panels?.find { it.id("id")==page }?.rows("rows",48)?.forEach { row ->
+            else -> if (page.startsWith("tree/")) {
+                progress?.trees?.find { it.id == page.substringAfter('/') }?.let { tree ->
+                    val xp = if (tree.level == 1000) "MAX" else "${tree.xp} / 100 XP"
+                    rows.add(Row("Lv. ${tree.level}    $xp",false) {})
+                    tree.nodes.forEach { node ->
+                        val state = if (node.unlocked) "Learned" else "Lv. " + node.at
+                        rows.add(Row(state + "   " + node.name) {
+                            details = node.name
+                            feedback = when {
+                                node.unlocked -> "Learned"
+                                node.requires.isEmpty() -> "Requires level " + node.at
+                                else -> node.requires.joinToString(" + ")
+                            }
+                        })
+                    }
+                }
+            } else stage?.panels?.find { it.id("id")==page }?.rows("rows",48)?.forEach { row ->
                 rows.add(Row(row.str("label"),row.has("action"),row.int("slot",-1)) { send(row.id("action")) })
             }
         }
@@ -111,7 +125,6 @@ class SystemPanel(private var page: String) : DeckScreen("SYSTEM") {
         button(">",left+span-side,bottom,side,false) { start+=limit; rebuildWidgets() }.active = start+limit<rows.size
     }
 
-    private var selection = ""
     override fun mouseDragged(event: MouseButtonEvent, dx: Double, dy: Double): Boolean {
         if (event.isLeftMouse() && event.x() < left) {
             yaw = (yaw + dx.toFloat()*2) % 360
@@ -124,13 +137,15 @@ class SystemPanel(private var page: String) : DeckScreen("SYSTEM") {
     override fun tick() {
         if (minecraft.player == null || !ScenePlayer.verified(minecraft.connection)) minecraft.gui.setScreen(null)
         else if ((Stage.data?.revision ?: 0) != version) {
-            selection = ""
             Play.pending = false
             change("system")
+        } else if (progress !== Stage.mastery) {
+            rebuildWidgets()
         }
     }
     override fun onClose() {
-        if (page == "system") minecraft.gui.setScreen(null) else change("system")
+        if (page == "system") minecraft.gui.setScreen(null)
+        else change(if (page.startsWith("tree/")) "mastery" else "system")
     }
     override fun extractRenderState(g: GuiGraphicsExtractor) {
         if (!::rig.isInitialized) return
@@ -145,8 +160,13 @@ class SystemPanel(private var page: String) : DeckScreen("SYSTEM") {
             if (g.mouseX() in left..left+20 && g.mouseY() in y..y+20)
                 g.setTooltipForNextFrame(font,item,g.mouseX(),g.mouseY())
         }
-        g.text(font,font.plainSubstrByWidth(page.uppercase(),span),left,34,theme().accent,false)
+        val heading = when {
+            page == "mastery" -> "Skill trees"
+            page.startsWith("tree/") -> progress?.trees?.find { it.id == page.substringAfter('/') }?.name ?: "Skill tree"
+            else -> page
+        }
+        g.text(font,font.plainSubstrByWidth(heading.uppercase(),span),left,34,theme().accent,false)
         g.centeredText(font,font.plainSubstrByWidth(details.ifBlank { p.name.string },left-10),left/2,height-36,theme().text)
-        g.centeredText(font,feedback,left/2,height-20,theme().accent)
+        g.centeredText(font,font.plainSubstrByWidth(feedback,left-10),left/2,height-20,theme().accent)
     }
 }

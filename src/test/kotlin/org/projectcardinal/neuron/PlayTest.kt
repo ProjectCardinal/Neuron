@@ -42,6 +42,22 @@ class PlayTest {
         assertEquals("clear",scene.environment(4.0,2.0,2.0).str("weather"))
     }
 
+    @Test fun stagesCannotChangeIdentity() {
+        val legacy = read(""""choose":1,"character":"Scout","characters":[{"id":"scout"}]""")
+        for (field in listOf("choose","character","characters")) assertFalse(legacy.root.has(field))
+    }
+
+    @Test fun independentMasteryLinesAreBounded() {
+        val json = """{"v":1,"sequence":15,"trees":[
+          {"id":"sword","name":"Sword","level":1,"xp":10,"nodes":[]},
+          {"id":"archery","name":"Archery","level":0,"xp":40,"nodes":[]}
+        ]}"""
+        assertEquals(listOf(1,0),Mastery.decode(json.toByteArray()).trees.map { it.level })
+        for (bad in listOf(json.replace("archery","sword"),json.replace("40","100"))) {
+            assertThrows(IllegalArgumentException::class.java) { Mastery.decode(bad.toByteArray()) }
+        }
+    }
+
     @Test fun untrustedPayloadsAreBounded() {
         for (invalid in listOf(
             """"environment":{"shader":"../../outside"}""",

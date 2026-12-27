@@ -20,6 +20,16 @@ object Stage {
     data class Action(val bytes: ByteArray) : CustomPacketPayload {
         override fun type() = ACTION
     }
+    data class Progress(val bytes: ByteArray) : CustomPacketPayload {
+        override fun type() = MASTERY
+    }
+    val MASTERY = CustomPacketPayload.Type<Progress>(asset("mastery"))
+    var mastery: Mastery? = null
+        private set
+    fun disconnect() {
+        mastery = null
+        reset()
+    }
     val STAGE = CustomPacketPayload.Type<Message>(asset("stage"))
     val ACTION = CustomPacketPayload.Type<Action>(asset("action"))
     internal var data: StageData? = null
@@ -49,6 +59,18 @@ object Stage {
     }
 
     fun register() {
+        PayloadTypeRegistry.clientboundPlay().register(MASTERY, StreamCodec.of(
+            { b, s -> b.writeBytes(s.bytes) }, { b -> Progress(read(b, Mastery.MAX)) }
+        ))
+        ClientPlayNetworking.registerGlobalReceiver(MASTERY) { packet, context ->
+            val mc = context.client()
+            if (context.player() !== mc.player || !ScenePlayer.verified(mc.connection)) return@registerGlobalReceiver
+            val next = try { Mastery.decode(packet.bytes) } catch (_: Exception) {
+                errors++
+                return@registerGlobalReceiver
+            }
+            if (next.sequence > (mastery?.sequence ?: -1L)) mastery = next
+        }
         PayloadTypeRegistry.clientboundPlay().register(STAGE, StreamCodec.of(
             { b, s -> b.writeBytes(s.bytes) }, { b -> Message(read(b, StageData.MAX)) }
         ))
@@ -71,7 +93,7 @@ object Stage {
             data = update
             status = "Revision " + update.revision
             skipped = !PlayOptions.movies || reduced(mc)
-            if (root.int("choose") == 1 || root.str("open").isNotEmpty()) Play.pending = true
+            if (update.panels.any { it.id("id") == root.str("open") }) Play.pending = true
         }
     }
 

@@ -21,6 +21,16 @@ internal fun JsonObject.xyz(key: String): DoubleArray {
     return DoubleArray(3) { i -> a[i].asDouble.also { require(it in -30_000_000.0..30_000_000.0) } }
 }
 
+internal fun readObject(bytes: ByteArray, limit: Int): JsonObject {
+    require(bytes.size in 2..limit)
+    val reader = JsonReader(StringReader(bytes.decodeToString(throwOnInvalidSequence = true)))
+    reader.strictness = Strictness.STRICT
+    reader.nestingLimit = 12
+    val root = JsonParser.parseReader(reader).asJsonObject
+    require(reader.peek() == com.google.gson.stream.JsonToken.END_DOCUMENT)
+    return root
+}
+
 internal data class StageData(
     val root: JsonObject, val revision: Int, val world: String,
     val zones: List<Zone>, val objects: List<JsonObject>, val camera: List<JsonObject>,
@@ -38,12 +48,9 @@ internal data class StageData(
         val EMPTY = JsonObject()
         const val MAX = 30_000
         fun decode(bytes: ByteArray): StageData {
-            require(bytes.size in 2..MAX)
-            val reader = JsonReader(StringReader(bytes.decodeToString(throwOnInvalidSequence = true)))
-            reader.strictness = Strictness.STRICT
-            reader.nestingLimit = 12
-            val root = JsonParser.parseReader(reader).asJsonObject
-            require(reader.peek() == com.google.gson.stream.JsonToken.END_DOCUMENT)
+            val root = readObject(bytes, MAX)
+            // A presentation can never replace the authenticated player's identity.
+            listOf("characters","choose","character").forEach { root.remove(it) }
             require(root.number("v") == 1.0 && root.int("revision") > 0)
             val world = root.str("world", 130)
             require(Scene.DIMENSION.matcher(world).matches())
@@ -93,11 +100,10 @@ internal data class StageData(
                     if (it.has("action")) it.id("action")
                 }
             }
-            root.rows("characters",12).forEach { it.id("id"); it.str("name"); it.str("details") }
             root.rows("party",8).forEach { it.str("name"); it.number("hp") }
             root.rows("skills",8).forEach { it.id("id"); it.str("name"); it.number("cooldown") }
-            for (key in listOf("lock","combat","stamina","safe","choose","shake")) root.number(key)
-            for (key in listOf("title","floor","quest","open","notice","character","trail","impact")) root.str(key)
+            for (key in listOf("lock","combat","stamina","safe","shake")) root.number(key)
+            for (key in listOf("title","floor","quest","open","notice","trail","impact")) root.str(key)
             return StageData(root,root.int("revision"), world,zones,objects,camera,panels)
         }
     }

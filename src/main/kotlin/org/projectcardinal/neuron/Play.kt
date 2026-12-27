@@ -36,7 +36,7 @@ object Play {
         ClientTickEvents.END_CLIENT_TICK.register(::tick)
         ClientLifecycleEvents.CLIENT_STOPPING.register { DualSense.close() }
         ClientPlayConnectionEvents.DISCONNECT.register { _, _ ->
-            Stage.reset()
+            Stage.disconnect()
             last = null
             damageAt = -100
         }
@@ -48,7 +48,6 @@ object Play {
         if (Stage.skip()) return
         val requested = Stage.root.str("open")
         val page = when {
-            Stage.root.int("choose")==1 -> "characters"
             Stage.data?.panels?.any { it.id("id") == requested } == true -> requested
             else -> "system"
         }
@@ -107,7 +106,7 @@ object Play {
             val height = if (compact) 30 else 64
             g.fillGradient(0,0,132,height,Theme.alpha(c.top,235),Theme.alpha(c.panel,205))
             g.fill(0,0,2,height,c.accent)
-            g.text(f,f.plainSubstrByWidth(r.str("character").ifBlank { p.name.string },76),7,5,c.text,false)
+            g.text(f,f.plainSubstrByWidth(p.name.string,76),7,5,c.text,false)
             g.text(f,"Lv "+p.experienceLevel,94,5,c.accent,false)
             bar(7,17,118,p.health/p.maxHealth,c.accent)
             bar(7,23,118,r.number("stamina",p.foodData.foodLevel/20.0).toFloat(),c.secondary)
