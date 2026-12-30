@@ -59,9 +59,11 @@ class PreviewTest {
         assertNotNull(PlayerCapeModel.createCapeLayer().bakeRoot().getChild("body").getChild("cape"));
     }
 
-    @Test void skeletonAndJointMeshesBake() {
-        for (boolean accents : new boolean[]{false, true}) {
-            assertFalse(PreviewModel.anatomy(accents).root().getChild("scan").isEmpty());
+    @Test void vanillaSkeletonHasTheAccessibilityTargets() {
+        var model = net.minecraft.client.model.geom.EntityModelSet.vanilla()
+                .bakeLayer(net.minecraft.client.model.geom.ModelLayers.SKELETON);
+        for (var name : new String[]{"head","body","left_arm","right_arm","left_leg","right_leg"}) {
+            assertFalse(model.getChild(name).isEmpty());
         }
     }
 }

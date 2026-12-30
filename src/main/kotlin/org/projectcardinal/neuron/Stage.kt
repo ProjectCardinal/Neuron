@@ -117,6 +117,21 @@ object Stage {
 
     fun reduced(mc: Minecraft) = mc.options.screenEffectScale().get() == 0.0
 
+    fun upgrade(track: String, node: Int): Boolean {
+        val mc = Minecraft.getInstance()
+        val snapshot = mastery ?: return false
+        if (snapshot.general?.canBuy(track, node) != true ||
+            !ScenePlayer.verified(mc.connection) || !ClientPlayNetworking.canSend(ACTION)) return false
+        val purchase = JsonObject()
+        purchase.addProperty("sequence", snapshot.sequence)
+        purchase.addProperty("id", track)
+        purchase.addProperty("node", node)
+        val out = JsonObject()
+        out.add("upgrade", purchase)
+        ClientPlayNetworking.send(Action(out.toString().toByteArray()))
+        return true
+    }
+
     fun send(name: String): Boolean {
         val stage = data ?: return false
         val mc = Minecraft.getInstance()

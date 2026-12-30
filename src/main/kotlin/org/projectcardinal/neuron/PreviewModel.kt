@@ -6,10 +6,6 @@ import net.minecraft.client.model.Model
 import net.minecraft.client.model.geom.EntityModelSet
 import net.minecraft.client.model.geom.ModelLayers
 import net.minecraft.client.model.geom.ModelPart
-import net.minecraft.client.model.geom.PartPose
-import net.minecraft.client.model.geom.builders.CubeListBuilder
-import net.minecraft.client.model.geom.builders.LayerDefinition
-import net.minecraft.client.model.geom.builders.MeshDefinition
 import net.minecraft.client.renderer.SubmitNodeCollector
 import net.minecraft.client.renderer.rendertype.RenderTypes
 import net.minecraft.client.renderer.texture.OverlayTexture
@@ -17,16 +13,14 @@ import net.minecraft.resources.Identifier
 import net.minecraft.util.Unit
 import net.minecraft.world.entity.player.PlayerModelPart
 import net.minecraft.world.entity.player.PlayerSkin
-import org.projectcardinal.neuron.ThemePreference.Companion.theme
 
 /** Only Neuron's preview model uses the extra passes. The world player is never mutated. */
-class PreviewModel(models: EntityModelSet, slim: Boolean) : Model.Simple(
+class PreviewModel(private val models: EntityModelSet, slim: Boolean) : Model.Simple(
     models.bakeLayer(if (slim) ModelLayers.PLAYER_SLIM else ModelLayers.PLAYER),
     RenderTypes::entityTranslucent
 ) {
     private val cape: Model.Simple
     private var skeleton: Model.Simple? = null
-    private var joints: Model.Simple? = null
     private var cloak: Identifier? = null
     private var frame: PreviewMotion.Frame = PreviewMotion.Frame.PLAYER
 
@@ -40,8 +34,7 @@ class PreviewModel(models: EntityModelSet, slim: Boolean) : Model.Simple(
         layers(root(), options::isModelPartEnabled)
         cloak = profile.cape()?.takeIf { options.isModelPartEnabled(PlayerModelPart.CAPE) }?.texturePath()
         if (camera.bones > 0 && skeleton == null) {
-            skeleton = anatomy(false)
-            joints = anatomy(true)
+            skeleton = Model.Simple(models.bakeLayer(ModelLayers.SKELETON), RenderTypes::entityTranslucent)
         }
     }
 
@@ -58,14 +51,13 @@ class PreviewModel(models: EntityModelSet, slim: Boolean) : Model.Simple(
             cloak?.let { draw(collector, pose, cape, it, tint) }
         }
         if (alpha > 0) {
-            draw(collector, pose, checkNotNull(skeleton), WHITE, Theme.alpha(theme().light, alpha))
-            draw(collector, pose, checkNotNull(joints), WHITE, Theme.alpha(theme().glow, alpha))
+            draw(collector, pose, checkNotNull(skeleton), BONES, (alpha shl 24) or 0xffffff)
         }
         pose.popPose()
     }
 
     companion object {
-        private val WHITE: Identifier = Identifier.fromNamespaceAndPath("neuron", "textures/gui/halo.png")
+        private val BONES = Identifier.withDefaultNamespace("textures/entity/skeleton/skeleton.png")
 
         @JvmStatic
         fun layers(root: ModelPart, enabled: java.util.function.Predicate<PlayerModelPart>) {
@@ -97,56 +89,5 @@ class PreviewModel(models: EntityModelSet, slim: Boolean) : Model.Simple(
             )
         }
 
-        // A separate bone mesh with open eye sockets, vertebrae, ribs and articulated joints.
-        // UVs sample the white center of the existing halo. Positions share the player model's axes.
-        @JvmStatic
-        fun anatomy(accents: Boolean): Model.Simple {
-            val mesh = MeshDefinition()
-            val cubes = CubeListBuilder.create().texOffs(1010, 1010)
-            if (!accents) {
-                cubes
-                    .addBox(-3.7f, -8f, -3.4f, 7.4f, 2.9f, 6.8f)
-                    .addBox(-3.5f, -5.1f, -2f, 7f, 3.7f, 5f)
-                    .addBox(-0.55f, -5.1f, -3.4f, 1.1f, 2f, 1.5f)
-                    .addBox(-3.5f, -3.2f, -3.4f, 7f, 0.9f, 1.5f)
-                    .addBox(-2.6f, -1.8f, -3.1f, 5.2f, 1f, 3f)
-                    .addBox(-0.6f, -1f, 0.4f, 1.2f, 12f, 1.3f)
-                    .addBox(-5.4f, 1f, -0.65f, 10.8f, 1f, 1.3f)
-                    .addBox(-0.45f, 2f, -2f, 0.9f, 5f, 0.65f)
-                    .addBox(-3.4f, 10.3f, -1.3f, 6.8f, 1.6f, 2.6f)
-                for (i in 0 until 4) {
-                    val half = 3.7f - 0.22f * i
-                    cubes.addBox(-half, 2.5f + i * 1.45f, -1.8f, half * 2, 0.6f, 0.6f)
-                    for (s in intArrayOf(-1, 1)) {
-                        cubes.addBox(s * (half - 0.3f) - 0.3f, 2.5f + i * 1.45f, -1.2f, 0.6f, 0.6f, 2.7f)
-                    }
-                }
-            } else {
-                for (i in 0 until 8) cubes.addBox(-0.9f, i * 1.3f, 0.25f, 1.8f, 0.52f, 1.7f)
-            }
-            for (side in intArrayOf(-1, 1)) {
-                val arm = side * 5.8f
-                val leg = (side * 2).toFloat()
-                if (accents) {
-                    cubes.addBox(side * 1.8f - 0.6f, -4.65f, -2.2f, 1.2f, 0.7f, 0.25f)
-                    for (y in intArrayOf(1, 6, 10)) cubes.addBox(arm - 1, y.toFloat(), -1f, 2f, 1.3f, 2f)
-                    for (y in intArrayOf(12, 17, 22)) cubes.addBox(leg - 1, y.toFloat(), -1f, 2f, 1.3f, 2f)
-                } else {
-                    cubes
-                        .addBox(side * 3.1f - 0.4f, -5.1f, -3.4f, 0.8f, 2f, 1.5f)
-                        .addBox(arm - 0.65f, 2f, -0.65f, 1.3f, 4.2f, 1.3f)
-                        .addBox(arm - 0.95f, 11f, -0.8f, 1.9f, 1.6f, 1.6f)
-                        .addBox(leg - 0.75f, 13f, -0.75f, 1.5f, 4.2f, 1.5f)
-                        .addBox(leg - 1.1f, 23f, -2.5f, 2.2f, 1f, 3.6f)
-                    for (d in floatArrayOf(-0.65f, 0.15f)) {
-                        cubes
-                            .addBox(arm + d, 7f, -0.42f, 0.55f, 3.3f, 0.84f)
-                            .addBox(leg + d, 18f, -0.5f, 0.55f, 4.3f, 1f)
-                    }
-                }
-            }
-            mesh.root.addOrReplaceChild("scan", cubes, PartPose.ZERO)
-            return Model.Simple(LayerDefinition.create(mesh, 2048, 2048).bakeRoot(), RenderTypes::entityTranslucent)
-        }
     }
 }
