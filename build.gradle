@@ -53,8 +53,9 @@ tasks.register('verifyClientPack') {
             assert index.dependencies == [minecraft:'26.4','fabric-loader':'0.20.1']
             assert zip.getEntry("overrides/mods/neuron-${project.version}.jar")?.size > 0
             def files = index.files
-            assert files.size() == 5
-            ['sodium-', 'lithium-', 'ferritecore-', 'DistantHorizons-', 'fabric-api-'].each { prefix ->
+            assert files.size() == 8
+            ['sodium-', 'lithium-', 'ferritecore-', 'DistantHorizons-', 'fabric-api-',
+             'entityculling-', 'Ixeris-', 'iris-'].each { prefix ->
                 assert files.count { it.path.startsWith('mods/'+prefix) } == 1
             }
             files.each { mod ->

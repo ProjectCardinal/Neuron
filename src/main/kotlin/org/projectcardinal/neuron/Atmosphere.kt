@@ -47,6 +47,7 @@ object Atmosphere {
 
     @JvmStatic fun effects(): List<Identifier> {
         val mc = Minecraft.getInstance()
+        if (mc.player == null || !ScenePlayer.verified(mc.connection)) return emptyList()
         val e = Stage.env
         val current = ScenePlayer.activeEffect()
         val primary = if (mc.player?.isUnderWater == true && e.has("underwater")) "underwater" else "shader"

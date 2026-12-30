@@ -15,7 +15,13 @@ class SettingsScreen @JvmOverloads constructor(parent: Screen, private val more:
         val options = minecraft.options
         val gui = minecraft.gui
         if (!more) {
-            nav(0, "Video", Target.EYE) { openVideo(this) }
+            if (FabricLoader.getInstance().isModLoaded("iris")) {
+                val width = (panelWidth - 4) / 2
+                link(button("Video", left, row(0), width, false) { openVideo(this) }, Target.EYE)
+                link(button("Shaders", left + width + 4, row(0), panelWidth - width - 4, false) {
+                    openShaders(this)
+                }, Target.EYE)
+            } else nav(0, "Video", Target.EYE) { openVideo(this) }
             nav(1, "Sound", Target.EAR) { gui.setScreen(InputPanel(this, Target.EAR)) }
             nav(2, "Mouse", Target.ARM) { gui.setScreen(InputPanel(this, Target.ARM)) }
             nav(3, "Controls", Target.HAND) { gui.setScreen(ControlsPanel(this)) }
@@ -53,6 +59,20 @@ class SettingsScreen @JvmOverloads constructor(parent: Screen, private val more:
     override fun removed() {
         minecraft.options.save()
     }
+}
+
+// Standalone Neuron can run without Iris. Resolve its public v0 API only on demand.
+private fun openShaders(parent: Screen) {
+    val mc = net.minecraft.client.Minecraft.getInstance()
+    val screen = try {
+        val api = Class.forName("net.irisshaders.iris.api.v0.IrisApi")
+        val iris = api.getMethod("getInstance").invoke(null)
+        api.getMethod("openMainIrisScreenObj", Any::class.java).invoke(iris, parent) as? Screen
+    } catch (_: ReflectiveOperationException) { null }
+    if (screen != null) mc.gui.setScreen(screen)
+    else mc.gui.setScreen(net.minecraft.client.gui.screens.AlertScreen(
+        { mc.gui.setScreen(parent) }, Component.literal("Shader settings unavailable"),
+        Component.literal("Check the Iris version in your Neuron profile.")))
 }
 
 internal fun openVideo(parent: Screen) {
