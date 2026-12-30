@@ -19,6 +19,7 @@
     "SocketMixin",
     "AvatarMixin",
     "HandMixin",
+    "IrisHandMixin",
     "SkyMixin",
     "FogMixin",
     "WeatherMixin",

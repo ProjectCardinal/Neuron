@@ -4,6 +4,8 @@ The default installation is `build/distributions/neuron-26.4.mrpack` from `./gra
 
 Use **Settings → Shaders** to choose a personal Iris pack from the instance's `shaderpacks` folder. This shortcut appears only with Iris installed. The profile does not select a personal pack for you. A verified server's post-effects run after personal world rendering and before the HUD. Leaving a zone restores the underlying view without editing the player's shader settings. Neuron's server post-effects also work without Iris.
 
+In first person, arms and held items retain 65% of their pre-effect color and receive 35% of the server post-processing. The world keeps the complete effect. This uses depth written by the hand renderer, so surfaces that do not write depth, such as some translucent models, may keep the full tint. Personal shader lighting is preserved.
+
 On multiplayer, distant terrain relies on explored chunks or a compatible server LOD provider. A cinematic can only move through full chunks sent by the game server. Neuron does not install executable mods from cartridge servers.
 
 ## Minecraft Java 26.4
