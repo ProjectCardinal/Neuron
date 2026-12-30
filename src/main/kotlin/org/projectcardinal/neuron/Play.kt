@@ -71,7 +71,10 @@ object Play {
 
     fun open(mc: Minecraft) {
         if (mc.player == null || !ScenePlayer.verified(mc.connection)) return
-        if (Stage.skip()) return
+        if (Stage.filming) {
+            Stage.skip()
+            return
+        }
         val requested = Stage.root.str("open")
         val page = when {
             Stage.data?.panels?.any { it.id("id") == requested } == true -> requested
@@ -87,8 +90,15 @@ object Play {
         DualSense.tick(mc)
         val p = mc.player ?: return
         if (Stage.installing || mc.gui.screen() != null || !ScenePlayer.verified(mc.connection)) return
-        if (menu.consumeClick() || pending && !Stage.filming) return open(mc)
-        if (use.consumeClick() && !Stage.skip()) Projections.interaction?.let(Stage::send)
+        if (Stage.filming) {
+            // Drain repeated presses so a denied skip cannot open a panel or send an action.
+            for (binding in listOf(menu,use,lock,next)) {
+                while (binding.consumeClick()) if (binding === menu || binding === use) Stage.skip()
+            }
+            return
+        }
+        if (menu.consumeClick() || pending) return open(mc)
+        if (use.consumeClick()) Projections.interaction?.let(Stage::send)
         if (lock.consumeClick()) TargetLock.toggle(mc)
         if (next.consumeClick()) TargetLock.toggle(mc,true)
         TargetLock.tick(mc)
@@ -117,7 +127,7 @@ object Play {
             g.fill(0,0,w,20,0xff000000.toInt())
             g.fill(0,h-30,w,h,0xff000000.toInt())
             g.centeredText(f,f.plainSubstrByWidth(Stage.subtitle,w-16),w/2,h-24,c.text)
-            g.centeredText(f,menu.translatedKeyMessage.string + "   Skip",w/2,h-12,c.muted)
+            if (Stage.canSkip) g.centeredText(f,menu.translatedKeyMessage.string + "   Skip",w/2,h-12,c.muted)
             g.fill(0,0,w,h,Stage.fade shl 24)
             return
         }

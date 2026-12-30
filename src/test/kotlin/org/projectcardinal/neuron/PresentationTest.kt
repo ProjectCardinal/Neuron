@@ -4,6 +4,17 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions.*
 
 class PresentationTest {
+    @Test fun onlyExplicitBoundedUltimatesAreMandatory() {
+        fun read(flag:String,first:Int=0,last:Int=94)=StageData.decode(
+            """{"v":1,"revision":1,"world":"minecraft:overworld","ultimate":$flag,
+              "camera":[{"tick":$first,"at":[0,1,0]},{"tick":$last,"at":[1,1,1]}]}""".toByteArray())
+        assertFalse(StageData.decode(sample.toByteArray()).ultimate)
+        assertFalse(read("false",last=2400).ultimate)
+        assertTrue(read("true",last=200).ultimate)
+        assertThrows(IllegalArgumentException::class.java){read("true",first=1)}
+        assertThrows(IllegalArgumentException::class.java){read("true",last=201)}
+        assertThrows(IllegalArgumentException::class.java){read("\"true\"")}
+    }
     private val sample="""{"v":1,"revision":1,"world":"minecraft:overworld","avatars":[{
         "uuid":"12345678-abcd-abcd-abcd-123456789abc","slots":{"head":"hat","back":"cloak"},
         "pose":{"left":[{"tick":0,"rotate":[0,0,0]},{"tick":10,"rotate":[90,0,0]}]}}]}"""

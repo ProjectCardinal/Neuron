@@ -102,7 +102,7 @@ class PlaySettings(parent: Screen) : RigScreen(parent, "PLAY") {
             nav(1,"Edit HUD layout",Target.EYE) { minecraft.gui.setScreen(HudEditor(this)) }
             choice(2,"Position   " + if (o.right) "Right" else "Left",Target.EYE) { o.right = !o.right; o.layout.remove("Vitals"); o.layout.remove("Objective") }
             choice(3,"Compact   " + state(o.compact),Target.EYE) { o.compact = !o.compact }
-            choice(4,"Cinematics   " + state(o.movies),Target.EYE) { o.movies = !o.movies }
+            choice(4,"Optional cinematics   " + state(o.movies),Target.EYE) { o.movies = !o.movies }
             choice(5,"Server audio   " + o.audio + "%",Target.EAR) { o.audio = (o.audio + 25)%125 }
             nav(6,"DualSense",Target.HAND) { pad=true; rebuildWidgets() }
         }

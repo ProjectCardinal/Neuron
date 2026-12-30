@@ -65,6 +65,7 @@ object Stage {
         private set
     val lockAllowed get() = data?.root?.int("lock") == 1
     val filming get() = !skipped && age <= (data?.camera?.lastOrNull()?.int("tick") ?: -1)
+    val canSkip get() = filming && data?.ultimate != true
     val root get() = data?.root ?: StageData.EMPTY
     var subtitle = ""
         private set
@@ -154,7 +155,7 @@ object Stage {
             owner = level
             data = update
             status = "Revision " + update.revision
-            skipped = !PlayOptions.movies || reduced(mc)
+            skipped = !update.ultimate && (!PlayOptions.movies || reduced(mc))
             if (update.panels.any { it.id("id") == root.str("open") }) Play.pending = true
         }
     }
@@ -215,11 +216,15 @@ object Stage {
     }
 
     fun skip(): Boolean {
-        if (!filming) return false
+        if (!canSkip) return false
+        endPlayback()
+        return true
+    }
+
+    private fun endPlayback() {
         skipped = true
         subtitle = ""
         fade = 0
-        return true
     }
 
     fun tick(mc: Minecraft) {
@@ -232,13 +237,14 @@ object Stage {
             env = area
             Soundscape.start(area)
         }
-        if (reduced(mc) || !PlayOptions.movies || !p.isAlive) skip()
+        if (!p.isAlive) endPlayback()
+        else if (reduced(mc) || !PlayOptions.movies) skip()
         if (filming) {
             val frames = stage.camera
             val current = frames.lastOrNull { it.int("tick") <= age }
             subtitle = current?.str("line", 144).orEmpty()
             if (current?.int("tick") == age) Soundscape.cue(current.str("sound"))
-            fade = ((10 - minOf(age,frames.last().int("tick")-age)).coerceAtLeast(0) * 22)
+            fade = if (reduced(mc)) 0 else ((10 - minOf(age,frames.last().int("tick")-age)).coerceAtLeast(0) * 22)
         } else { subtitle = ""; fade = 0 }
         Projections.tick(mc,stage,age)
         Soundscape.tick(mc,age)
@@ -248,9 +254,13 @@ object Stage {
     @JvmStatic fun camera(partial: Float): DoubleArray? {
         val mc = Minecraft.getInstance()
         val p = mc.player ?: return null
-        if (!filming || reduced(mc) || p.level() !== owner) return null
-        val frames = data?.camera ?: return null
-        val t = age + partial
+        if (!filming || p.level() !== owner || !p.isAlive) return null
+        val stage = data ?: return null
+        val frames = stage.camera
+        val t = if (reduced(mc)) {
+            if (!stage.ultimate) return null
+            0f // Hold a single view for the same duration without a moving camera.
+        } else age + partial
         val a = frames.lastOrNull { it.int("tick") <= t } ?: return null
         val b = frames.firstOrNull { it.int("tick") > t } ?: a
         val u = ((t - a.int("tick")) / maxOf(1,b.int("tick")-a.int("tick"))).coerceIn(0f,1f)
