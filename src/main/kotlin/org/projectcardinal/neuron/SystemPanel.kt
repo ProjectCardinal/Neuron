@@ -20,7 +20,10 @@ class SystemPanel @JvmOverloads constructor(private var page: String, private va
     private lateinit var rig: PlayerRig
     private val icons = mutableListOf<Pair<Int,Int>>()
     private var details = ""
-    private data class Row(val label: String, val enabled: Boolean = true, val slot: Int = -1, val click: () -> Unit)
+    private val models = mutableListOf<Pair<net.minecraft.world.item.ItemStack,Int>>()
+    private val meters = mutableListOf<Pair<Int,Int>>()
+    private data class Row(val label: String, val enabled: Boolean = true, val slot: Int = -1,
+        val model:String?=null, val percent:Int?=null, val click: () -> Unit)
 
     private var query: org.projectcardinal.protocol.LinkWire.PanelRequest? = null
     private var requestedAt = 0L
@@ -66,6 +69,8 @@ class SystemPanel @JvmOverloads constructor(private var page: String, private va
         progress = Stage.mastery
         version = stage?.revision ?: 0
         icons.clear()
+        models.clear()
+        meters.clear()
         span = minOf(222,width/2-18)
         left = width - span - 14
         limit = ((height-100)/23).coerceIn(4,10)
@@ -117,16 +122,31 @@ class SystemPanel @JvmOverloads constructor(private var page: String, private va
                     }
                 }
             }
-            else -> stage?.panels?.find { it.id("id")==page }?.rows("rows",48)?.forEach { row ->
-                rows.add(Row(row.str("label"),row.has("action"),row.int("slot",-1)) { send(row.id("action")) })
+            else -> stage?.panels?.find { it.id("id")==page }?.let { panel ->
+                val template=panel.str("template")
+                details=panel.str("title")
+                for(row in panel.rows("rows",48)) {
+                    val label=row.str("label")
+                    val text=when(template) {
+                        "shop" -> row.int("price").toString()+" Col   "+label
+                        "quest","party" -> row.int("percent").toString()+"%   "+label
+                        "dialogue" -> if(row.has("action")) ">  "+label else label
+                        else -> label
+                    }
+                    rows.add(Row(text,row.has("action"),row.int("slot",-1),
+                        if(template.isNotBlank() && row.has("model")) row.key("model") else null,
+                        if(template=="quest" || template=="party") row.int("percent") else null) { send(row.id("action")) })
+                }
             }
         }
         if (rows.isEmpty()) rows.add(Row("No entries",false) {})
         if (start >= rows.size) start = 0
         rows.drop(start).take(limit).forEachIndexed { i,row ->
             val y = top+i*23
-            val offset = if (row.slot in 0 until p.inventory.containerSize) 24 else 0
-            if (offset>0) icons.add(row.slot to y)
+            val model=row.model?.let(Wardrobe::model)
+            val offset = if (model!=null || row.slot in 0 until p.inventory.containerSize) 24 else 0
+            if(model!=null) models.add(model to y) else if (offset>0) icons.add(row.slot to y)
+            row.percent?.let { meters.add(it to y) }
             listRow(row.label,left+offset,y,span-offset,row.click).active=row.enabled
         }
         val bottom = height-33
@@ -173,6 +193,8 @@ class SystemPanel @JvmOverloads constructor(private var page: String, private va
         g.nextStratum()
         super.extractRenderState(g)
         val p = minecraft.player ?: return
+        models.forEach { (item,y) -> g.item(item,left+2,y+2) }
+        meters.forEach { (pct,y) -> g.fill(left+24,y+19,left+24+(span-24)*pct/100,y+21,theme().accent) }
         icons.forEach { (slot,y) ->
             val item = p.inventory.getItem(slot)
             g.item(item,left+2,y+2)

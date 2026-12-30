@@ -346,6 +346,12 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
     }
 
     private fun glyph(g:GuiGraphicsExtractor,n:Node,fallback:String,x:Double,y:Double,size:Double) {
+        n.style.model?.let { Wardrobe.model(it) }?.let {
+            g.pose().pushMatrix().translate(x.toFloat(),y.toFloat()).scale((size/16).toFloat())
+            g.item(it,-8,-8)
+            g.pose().popMatrix()
+            return
+        }
         val key = n.style.texture
         if (key != null && !textures.containsKey(key)) {
             val asset = Identifier.fromNamespaceAndPath("projectcardinal","textures/gui/skills/$key.png")

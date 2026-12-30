@@ -23,6 +23,9 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 abstract class MenuMixin {
     @ModifyVariable(method = "setScreen", at = @At("HEAD"), argsOnly = true)
     private Screen neuron$menu(Screen screen) {
+        if (screen instanceof net.minecraft.client.gui.screens.DeathScreen) {
+            return org.projectcardinal.neuron.FractureScreen.replace(screen);
+        }
         if (screen != null && screen.getClass() == AccessibilityOptionsScreen.class) {
             return new AccessibilityPanel(((OptionsParent) screen).neuronParent());
         }

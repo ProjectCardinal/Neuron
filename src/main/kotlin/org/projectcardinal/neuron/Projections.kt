@@ -65,6 +65,10 @@ internal object Projections {
         var best = .975
         interaction = null
         val reduced = Stage.reduced(mc)
+        if(stage.root.get("cinematicObjects")?.toString()=="true" && !Stage.filming) {
+            if(active.isNotEmpty()) clear(world)
+            return
+        }
         for (o in stage.objects) {
             val t = age - o.int("start").coerceIn(0,1728000)
             if (t < 0 || o.int("duration") in 1..t) continue

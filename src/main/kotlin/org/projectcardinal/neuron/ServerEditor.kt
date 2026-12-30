@@ -30,7 +30,7 @@ class ServerEditor(private val parent: ServersScreen, private val original: Dire
         val y = top() + 110
         button("Cancel", x, y, 72, false, this::onClose)
         if (original != null) button("Remove", x + 77, y, 73, false, this::confirmRemove)
-        button("Save", x + 155, y, 103, true, this::save)
+        button(if (original==null) "Save & install" else "Save", x + 155, y, 103, true, this::save)
     }
 
     protected override fun setInitialFocus() {
@@ -94,7 +94,7 @@ class ServerEditor(private val parent: ServersScreen, private val original: Dire
     private fun write(entry: Directory?): Boolean {
         try {
             Directory.update(FILE, original, entry)
-            parent.saved(entry)
+            parent.saved(entry, original==null && entry!=null)
             return true
         } catch (invalid: GeneralSecurityException) {
             error = "Check config/neuron-servers.txt"
@@ -125,13 +125,14 @@ class ServerEditor(private val parent: ServersScreen, private val original: Dire
         g.text(font, "Server address", x, y + 27, theme().text, false)
         g.text(
             font,
-            (if (original != null && original.pinned()) "Network remembered" else "Confirm trust on first connection."),
+            (if (original==null) "Assets install automatically after trust." else if (original.pinned()) "Network remembered" else "Confirm trust on first connection."),
             x,
             y + 71,
             theme().muted,
             false
         )
-        error?.let { g.text(font, font.plainSubstrByWidth(it, 258), x, y + 92, ERROR, false) }
+        if(original==null) g.text(font,"Play stays locked until all packs load.",x,y+82,theme().accent,false)
+        error?.let { g.text(font, font.plainSubstrByWidth(it, 258), x, y + 94, ERROR, false) }
         super.extractRenderState(g)
     }
 }

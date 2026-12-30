@@ -36,6 +36,10 @@ object Play {
         next = bind("next",InputConstants.KEY_V)
         // Consume the player's binding before vanilla handles it, never container opens.
         ClientTickEvents.START_CLIENT_TICK.register { mc ->
+            if (Stage.installing && mc.player?.isAlive==true && mc.gui.screen()==null && ScenePlayer.verified(mc.connection)) {
+                mc.gui.setScreen(InstallScreen())
+                return@register
+            }
             if (mc.gui.screen() == null && mc.gui.overlay() == null && mc.player?.isAlive == true &&
                 mc.gameMode?.isServerControlledInventory == false && !Stage.filming && !pending &&
                 ScenePlayer.verified(mc.connection) && mc.options.keyInventory.consumeClick()) {
@@ -48,6 +52,11 @@ object Play {
             Stage.disconnect()
             last = null
             damageAt = -100
+        }
+        for (id in listOf(VanillaHudElements.CROSSHAIR,VanillaHudElements.HELD_ITEM_TOOLTIP)) {
+            HudElementRegistry.replaceElement(id) { vanilla -> HudElement { graphics ->
+                if (!Stage.filming) vanilla.extractRenderState(graphics)
+            } }
         }
         // Preserve survival information without duplicating the Neuron health and level labels.
         for (id in listOf(VanillaHudElements.HEALTH_BAR, VanillaHudElements.EXPERIENCE_LEVEL)) {
@@ -77,7 +86,7 @@ object Play {
         StatusOverlay.tick()
         DualSense.tick(mc)
         val p = mc.player ?: return
-        if (mc.gui.screen() != null || !ScenePlayer.verified(mc.connection)) return
+        if (Stage.installing || mc.gui.screen() != null || !ScenePlayer.verified(mc.connection)) return
         if (menu.consumeClick() || pending && !Stage.filming) return open(mc)
         if (use.consumeClick() && !Stage.skip()) Projections.interaction?.let(Stage::send)
         if (lock.consumeClick()) TargetLock.toggle(mc)

@@ -29,12 +29,20 @@ object Stage {
     data class PanelResult(val bytes: ByteArray) : CustomPacketPayload {
         override fun type() = PANEL
     }
+    data class Install(val bytes:ByteArray):CustomPacketPayload {
+        override fun type()=INSTALL
+    }
+    val INSTALL=CustomPacketPayload.Type<Install>(asset("install"))
+    internal var installation=InstallState(0,0,false)
+        private set
+    val installing get()=installation.locked
     val PANEL = CustomPacketPayload.Type<PanelResult>(asset("panel"))
     val VITALS = CustomPacketPayload.Type<Status>(asset("vitals"))
     val MASTERY = CustomPacketPayload.Type<Progress>(asset("mastery"))
     var mastery: Mastery? = null
         private set
     fun disconnect() {
+        installation=InstallState(0,0,false)
         StatusOverlay.reset()
         DualSense.endLink()
         mastery = null
@@ -69,6 +77,19 @@ object Stage {
     }
 
     fun register() {
+        PayloadTypeRegistry.clientboundPlay().register(INSTALL,StreamCodec.of(
+            { b,s -> b.writeBytes(s.bytes) }, { b -> Install(read(b,4)) }
+        ))
+        ClientPlayNetworking.registerGlobalReceiver(INSTALL) { packet,context ->
+            val mc=context.client()
+            if(context.player() !== mc.player || !ScenePlayer.verified(mc.connection)) return@registerGlobalReceiver
+            try {
+                installation=InstallState.parse(packet.bytes)
+                if(!installing && mc.gui.screen() is InstallScreen) mc.gui.setScreen(null)
+            } catch (_:IllegalArgumentException) {
+                mc.connection?.connection?.disconnect(net.minecraft.network.chat.Component.literal("Invalid cartridge state."))
+            }
+        }
         PayloadTypeRegistry.clientboundPlay().register(PANEL, StreamCodec.of(
             { b, s -> b.writeBytes(s.bytes) }, { b -> PanelResult(read(b,4096)) }
         ))

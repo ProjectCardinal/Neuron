@@ -5,7 +5,7 @@ import com.google.gson.JsonObject
 /** Decorative data only. No URLs, commands, server-supplied components or stat application. */
 data class SkillStyle(
     val item: String? = null, val texture: String? = null, val holder: Int? = null,
-    val effects: List<String> = emptyList(), val label: String? = null
+    val effects: List<String> = emptyList(), val label: String? = null, val model: String? = null
 ) {
     companion object {
         val DEFAULT = SkillStyle()
@@ -26,7 +26,7 @@ data class SkillStyle(
             return SkillStyle(field("item",itemId) ?: base.item,
                 field("texture",assetId) ?: base.texture,
                 field("holder",rgb)?.drop(1)?.toInt(16)?.or(0xff000000.toInt()) ?: base.holder,
-                effects ?: base.effects, field("label",line) ?: base.label)
+                effects ?: base.effects, field("label",line) ?: base.label, field("model",assetId) ?: base.model)
         }
     }
 }

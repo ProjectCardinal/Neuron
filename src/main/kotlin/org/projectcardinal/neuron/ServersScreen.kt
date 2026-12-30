@@ -100,9 +100,10 @@ class ServersScreen : DeckScreen("CARTRIDGES") {
         minecraft.gui.setScreen(ServerEditor(this, entry))
     }
 
-    fun saved(entry: Directory?) {
+    fun saved(entry: Directory?, install:Boolean=false) {
         selectAddress = (if (entry == null) null else entry.address())
         minecraft.gui.setScreen(this)
+        if(install && entries.getOrNull(selected)?.address()==entry?.address()) activate()
     }
 
     private fun activate() {

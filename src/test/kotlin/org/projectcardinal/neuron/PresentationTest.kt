@@ -1,0 +1,36 @@
+package org.projectcardinal.neuron
+
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Assertions.*
+
+class PresentationTest {
+    private val sample="""{"v":1,"revision":1,"world":"minecraft:overworld","avatars":[{
+        "uuid":"12345678-abcd-abcd-abcd-123456789abc","slots":{"head":"hat","back":"cloak"},
+        "pose":{"left":[{"tick":0,"rotate":[0,0,0]},{"tick":10,"rotate":[90,0,0]}]}}]}"""
+    @Test fun separateSocketsAndInterpolatedKeys() {
+        val a=StageData.decode(sample.toByteArray()).avatars.values.single()
+        assertEquals("cloak",a.slots["back"])
+        assertEquals("hat",a.slots["head"])
+        assertEquals(45.0,a.sample("left",5f)!![0])
+        assertNull(a.sample("left",11f))
+    }
+    @Test fun invalidTracksFailClosed() {
+        for(s in listOf(sample.replace("cloak","../x"),sample.replace("90","190"),
+            sample.replace("back","other"),sample.replace("10,","0,")))
+            assertThrows(IllegalArgumentException::class.java){StageData.decode(s.toByteArray())}
+    }
+    @Test fun allPacksMustLoad() {
+        assertTrue(InstallState.parse(byteArrayOf(1,2,1,0)).locked)
+        val loaded=InstallState.parse(byteArrayOf(1,2,2,1))
+        assertFalse(loaded.locked)
+        assertTrue(loaded.canon)
+        for (data in listOf(byteArrayOf(1,2,3,0),byteArrayOf(2,1,1,1),byteArrayOf(1,17,0,0)))
+            assertThrows(IllegalArgumentException::class.java){InstallState.parse(data)}
+    }
+    @Test fun validateShopAndModel() {
+        fun data(price:Int)=readObject("""{"template":"shop","rows":[{"price":$price,"model":"crystal"}]}""".toByteArray(),200)
+        validateTemplate(data(2))
+        assertThrows(IllegalArgumentException::class.java){validateTemplate(data(-1))}
+        assertEquals("crystal",SkillStyle.read(data(2).rows("rows",1)[0]).model)
+    }
+}
