@@ -1,7 +1,7 @@
 package org.projectcardinal.neuron
 
 /** A read-only snapshot belongs to the authenticated player for the entire link. */
-data class Mastery(val sequence: Long, val trees: List<Tree>, val general: General? = null) {
+data class Mastery(val sequence: Long, val trees: List<Tree>, val general: General? = null, val panel: Boolean = false) {
     data class Tree(val id: String, val name: String, val level: Int, val xp: Int, val nodes: List<Node>) {
         val byId = nodes.associateBy { it.id }
 
@@ -79,7 +79,7 @@ data class Mastery(val sequence: Long, val trees: List<Tree>, val general: Gener
                 }
                 Tree(id,tree.str("name"),level,xp,nodes)
             }
-            return Mastery(seq,trees,root.getAsJsonObject("general")?.let { General.decode(it) })
+            return Mastery(seq,trees,root.getAsJsonObject("general")?.let { General.decode(it) },root.int("panel")==1)
         }
     }
 }

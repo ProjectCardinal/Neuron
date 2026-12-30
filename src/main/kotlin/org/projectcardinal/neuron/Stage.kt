@@ -26,6 +26,10 @@ object Stage {
     data class Status(val bytes: ByteArray) : CustomPacketPayload {
         override fun type() = VITALS
     }
+    data class PanelResult(val bytes: ByteArray) : CustomPacketPayload {
+        override fun type() = PANEL
+    }
+    val PANEL = CustomPacketPayload.Type<PanelResult>(asset("panel"))
     val VITALS = CustomPacketPayload.Type<Status>(asset("vitals"))
     val MASTERY = CustomPacketPayload.Type<Progress>(asset("mastery"))
     var mastery: Mastery? = null
@@ -64,6 +68,16 @@ object Stage {
     }
 
     fun register() {
+        PayloadTypeRegistry.clientboundPlay().register(PANEL, StreamCodec.of(
+            { b, s -> b.writeBytes(s.bytes) }, { b -> PanelResult(read(b,4096)) }
+        ))
+        ClientPlayNetworking.registerGlobalReceiver(PANEL) { packet, context ->
+            val mc = context.client()
+            if (context.player() !== mc.player || !ScenePlayer.verified(mc.connection)) return@registerGlobalReceiver
+            val screen = mc.gui.screen() as? SystemPanel ?: return@registerGlobalReceiver
+            try { screen.receivePanel(readObject(packet.bytes,4096)) }
+            catch (_: Exception) { errors++ }
+        }
         PayloadTypeRegistry.clientboundPlay().register(VITALS, StreamCodec.of(
             { b, s -> b.writeBytes(s.bytes) }, { b -> Status(read(b,VitalState.MAX)) }
         ))
@@ -129,6 +143,16 @@ object Stage {
         val out = JsonObject()
         out.add("upgrade", purchase)
         ClientPlayNetworking.send(Action(out.toString().toByteArray()))
+        return true
+    }
+
+    fun panel(request: org.projectcardinal.protocol.LinkWire.PanelRequest): Boolean {
+        if (mastery?.panel != true || !ScenePlayer.verified(Minecraft.getInstance().connection) ||
+            !ClientPlayNetworking.canSend(ACTION)) return false
+        val packet = JsonObject()
+        packet.addProperty("panel",request.actionId)
+        packet.addProperty("requestId",request.requestId)
+        ClientPlayNetworking.send(Action(packet.toString().toByteArray()))
         return true
     }
 

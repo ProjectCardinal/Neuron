@@ -37,6 +37,13 @@ object LinkWire {
         return "projectcardinal:link/v2/26.4/07/$player/${HexFormat.of().formatHex(nonce)}".toByteArray(Charsets.US_ASCII)
     }
 
+    data class PanelRequest(val actionId: String, val requestId: String) {
+        init {
+            require(actionId == "player.profile.open" || actionId == "player.status.read")
+            require(UUID.fromString(requestId).toString() == requestId)
+        }
+    }
+
     data class Chunk(val index: Int, val count: Int) {
         init {
             require(count in 1..MAX_CHUNKS && index in 0 until count)

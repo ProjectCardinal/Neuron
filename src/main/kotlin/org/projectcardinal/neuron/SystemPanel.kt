@@ -22,7 +22,33 @@ class SystemPanel(private var page: String) : DeckScreen("SYSTEM") {
     private var details = ""
     private data class Row(val label: String, val enabled: Boolean = true, val slot: Int = -1, val click: () -> Unit)
 
+    private var query: org.projectcardinal.protocol.LinkWire.PanelRequest? = null
+    private var requestedAt = 0L
+    private var serverRows = emptyList<String>()
+
+    private fun inspect(id: String) {
+        val q = org.projectcardinal.protocol.LinkWire.PanelRequest(id,java.util.UUID.randomUUID().toString())
+        if (!Stage.panel(q)) { feedback = "Panel unavailable"; return }
+        query = q
+        requestedAt = System.nanoTime()
+        feedback = "Loading..."
+    }
+
+    internal fun receivePanel(result: com.google.gson.JsonObject) {
+        val q = query ?: return
+        if (page != "character" || result.int("protocolVersion") != 1 ||
+            result.str("requestId") != q.requestId || result.str("actionId") != q.actionId) return
+        val data = result.getAsJsonObject("data")
+        serverRows = if (q.actionId == "player.profile.open")
+            listOf(data.str("displayname",24),"Floor  "+data.int("floor"),"Col  "+data.str("currency",17),
+                "Slots  "+data.int("usedSlots")+" / "+data.int("maxSlots"), "Skills  "+data.int("skillCount"))
+        else listOf(data.str("state",24),"Floor  "+data.int("floor"),"Struggle  "+data.int("paralysisRemaining"),
+            "Resistance  "+data.int("antiParalysisLevel"))
+        change("cardinal")
+    }
+
     private fun change(next: String) {
+        query = null
         start = 0
         feedback = ""
         details = ""
@@ -59,7 +85,12 @@ class SystemPanel(private var page: String) : DeckScreen("SYSTEM") {
                 rows.add(Row("Log out") { change("logout") })
             }
             "logout" -> rows.add(Row("Confirm log out") { minecraft.disconnectWithSavingScreen() })
+            "cardinal" -> serverRows.forEach { rows.add(Row(it,false) {}) }
             "character" -> {
+                if (progress?.panel==true) {
+                    rows.add(Row("Cardinal profile") { inspect("player.profile.open") })
+                    rows.add(Row("Cardinal status") { inspect("player.status.read") })
+                }
                 val lines = listOf(p.name.string, Stage.root.str("title"),
                     Stage.root.str("floor"), "Level  " + (StatusOverlay.serverLevel ?: p.experienceLevel),
                     "Health  " + StatusOverlay.hpLabel(p),
@@ -115,6 +146,10 @@ class SystemPanel(private var page: String) : DeckScreen("SYSTEM") {
 
     override fun isPauseScreen() = false
     override fun tick() {
+        if (query != null && System.nanoTime()-requestedAt > 6_000_000_000L) {
+            query = null
+            feedback = "Request timed out"
+        }
         if (minecraft.player == null || !ScenePlayer.verified(minecraft.connection)) minecraft.gui.setScreen(null)
         else if ((Stage.data?.revision ?: 0) != version) {
             Play.pending = false
