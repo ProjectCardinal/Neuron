@@ -4,6 +4,10 @@ pigeon
 
 ## Minecraft Java 26.4
 
+On a linked server, press **E** (your inventory binding) to open the floating field menu. The world keeps running. Choose **Inventory** to use your normal slots or crafting grid. Mounted inventories and open containers keep their normal controls. **M** still opens the System Panel.
+
+Choose a section on the right, then a shortcut on its left. **Settings → All settings** opens the full Neuron settings screen. Use the mouse, arrow keys and Enter, or the D-pad and confirm. **E** or **Esc** closes the field menu and restores mouse look. Set Screen Effects to zero to disable the camera movement and panel transitions. The menu uses Minecraft's Menu Background Blur setting.
+
 This repository contains ProjectCardinal's Fabric client, its Gradle build, resources and tests. The client logic lives in `src/main/kotlin/org/projectcardinal/neuron`. Keep Minecraft and Sodium mixins in Java under `src/main/java/org/projectcardinal/neuron/mixin`.
 
 Brain maintains the [installation guide, menu audit and server handoff](https://github.com/ProjectCardinal/Brain/tree/main/ClientMod). [Public protocol v2](https://github.com/pecta675-ctrl/Brain/blob/e0725bc649751f2ddd37d10e1074f28ca1599366/ClientMod/protocol-spec.md) documents discovery, first-use trust, reports and timed scenes. [Brain PR #2](https://github.com/ProjectCardinal/Brain/pull/2) tracks the 26.4 integration and documentation.

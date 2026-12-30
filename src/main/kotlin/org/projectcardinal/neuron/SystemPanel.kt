@@ -7,7 +7,7 @@ import net.minecraft.client.input.MouseButtonEvent
 import org.projectcardinal.neuron.ThemePreference.Companion.theme
 
 /** Network panels contain only bounded text, inventory references and opaque action IDs. */
-class SystemPanel(private var page: String) : DeckScreen("SYSTEM") {
+class SystemPanel @JvmOverloads constructor(private var page: String, private val parent: FieldMenu? = null) : DeckScreen("SYSTEM") {
     private var start = 0
     private var left = 0
     private var span = 0
@@ -159,7 +159,8 @@ class SystemPanel(private var page: String) : DeckScreen("SYSTEM") {
         }
     }
     override fun onClose() {
-        if (page == "system") minecraft.gui.setScreen(null)
+        if (page == "cardinal" && parent != null) change("character")
+        else if (parent != null || page == "system") minecraft.gui.setScreen(parent)
         else change("system")
     }
     override fun extractBackground(g:GuiGraphicsExtractor) {

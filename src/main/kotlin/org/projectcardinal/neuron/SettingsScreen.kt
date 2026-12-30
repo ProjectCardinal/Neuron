@@ -15,7 +15,7 @@ class SettingsScreen @JvmOverloads constructor(parent: Screen, private val more:
         val options = minecraft.options
         val gui = minecraft.gui
         if (!more) {
-            nav(0, "Video", Target.EYE, this::video)
+            nav(0, "Video", Target.EYE) { openVideo(this) }
             nav(1, "Sound", Target.EAR) { gui.setScreen(InputPanel(this, Target.EAR)) }
             nav(2, "Mouse", Target.ARM) { gui.setScreen(InputPanel(this, Target.ARM)) }
             nav(3, "Controls", Target.HAND) { gui.setScreen(ControlsPanel(this)) }
@@ -50,15 +50,14 @@ class SettingsScreen @JvmOverloads constructor(parent: Screen, private val more:
         }
     }
 
-    private fun video() {
-        if (FabricLoader.getInstance().isModLoaded("sodium")) {
-            minecraft.gui.setScreen(net.caffeinemc.mods.sodium.client.gui.VideoSettingsScreen.createScreen(this))
-        } else {
-            minecraft.gui.setScreen(VideoSettingsScreen(this, minecraft, minecraft.options))
-        }
-    }
-
     override fun removed() {
         minecraft.options.save()
     }
+}
+
+internal fun openVideo(parent: Screen) {
+    val mc = net.minecraft.client.Minecraft.getInstance()
+    mc.gui.setScreen(if (FabricLoader.getInstance().isModLoaded("sodium"))
+        net.caffeinemc.mods.sodium.client.gui.VideoSettingsScreen.createScreen(parent)
+    else VideoSettingsScreen(parent, mc, mc.options))
 }

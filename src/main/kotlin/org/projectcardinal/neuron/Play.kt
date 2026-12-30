@@ -33,6 +33,14 @@ object Play {
         lock = bind("lock",InputConstants.KEY_R)
         use = bind("interact",InputConstants.KEY_G)
         next = bind("next",InputConstants.KEY_V)
+        // Consume the player's binding before vanilla handles it, never container opens.
+        ClientTickEvents.START_CLIENT_TICK.register { mc ->
+            if (mc.gui.screen() == null && mc.gui.overlay() == null && mc.player?.isAlive == true &&
+                mc.gameMode?.isServerControlledInventory == false && !Stage.filming && !pending &&
+                ScenePlayer.verified(mc.connection) && mc.options.keyInventory.consumeClick()) {
+                mc.gui.setScreen(FieldMenu())
+            }
+        }
         ClientTickEvents.END_CLIENT_TICK.register(::tick)
         ClientLifecycleEvents.CLIENT_STOPPING.register { DualSense.close() }
         ClientPlayConnectionEvents.DISCONNECT.register { _, _ ->
@@ -78,7 +86,8 @@ object Play {
     private fun draw(g: GuiGraphicsExtractor) {
         val mc = Minecraft.getInstance()
         val p = mc.player ?: return
-        if (!ScenePlayer.verified(mc.connection) || mc.gui.screen() is SystemPanel || mc.gui.screen() is SkillMap) return
+        if (!ScenePlayer.verified(mc.connection) || mc.gui.screen() is SystemPanel ||
+            mc.gui.screen() is FieldMenu || mc.gui.screen() is SkillMap) return
         val w = g.guiWidth()
         val h = g.guiHeight()
         val f = mc.font
