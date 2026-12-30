@@ -73,12 +73,13 @@ object Stage {
     var fade = 0
         private set
 
-    private fun read(buf: FriendlyByteBuf, limit: Int): ByteArray {
+    internal fun read(buf: FriendlyByteBuf, limit: Int): ByteArray {
         require(buf.readableBytes() in 1..limit)
         return ByteArray(buf.readableBytes()).also { buf.readBytes(it) }
     }
 
     fun register() {
+        Atlas.register()
         PayloadTypeRegistry.clientboundPlay().register(INSTALL,StreamCodec.of(
             { b,s -> b.writeBytes(s.bytes) }, { b -> Install(read(b,4)) }
         ))

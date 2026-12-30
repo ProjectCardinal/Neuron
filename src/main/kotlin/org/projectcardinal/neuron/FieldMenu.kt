@@ -113,7 +113,8 @@ class FieldMenu : Screen(Component.literal("Field menu")) {
                 if (actions.isEmpty()) item("Character",Seal.PERSON,"No skills are available on this floor.") { panel("character") }
             }
             Tab.WORLD -> {
-                Stage.data?.panels?.take(2)?.forEach { page ->
+                if (Atlas.available()) item("Maps",Seal.WORLD,"Survey this floor and trade charts.") { gui.setScreen(AtlasScreen(this)) }
+                Stage.data?.panels?.take(if (Atlas.available()) 1 else 2)?.forEach { page ->
                     item(page.str("title"),Seal.BOOK,"Open this floor’s server panel.") { panel(page.id("id")) }
                 }
                 item("System",Seal.WORLD,"Browse all server panels and actions.") { panel("system") }

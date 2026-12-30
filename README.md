@@ -1,5 +1,11 @@
 # Neuron
 
+On compatible servers, **E → World → Maps** opens the field atlas. Select a floor and switch between its overview, labyrinth and boss room. Hover a marker for the name and location details. Grey tiles are unexplored. The outlined tile is your location.
+
+**Make chart** puts your own survey on paper. Give it to another player to right-click and learn. A new personal survey earns one Cartography level. Select editions with Prev and Next. Copy your own at level 30 and any claimed edition at 50. At 71 cycle **Add pin** through tactical labels and click a tile you surveyed. Repeat to erase a flag or right-click to leave placement. Pin edits and copies give no XP.
+
+At 100, hold the study button on a known map for 30 seconds to reveal the terrain, towns, quests and labyrinth entrance. You still need to scout or trade for dangerous sites. Closing the page interrupts study.
+
 The default installation is `build/distributions/neuron-26.4.mrpack` from `./gradlew build`. Import it as a new instance in a Modrinth-compatible launcher. Use Java 25. The profile installs Fabric API, Sodium, Lithium, FerriteCore, Distant Horizons, Entity Culling, Ixeris and Iris alongside Neuron. The index pins official downloads with SHA-512 hashes. The standalone JAR in `build/libs` remains available for existing custom profiles. Do not install both copies.
 
 Use **Settings → Shaders** to choose a personal Iris pack from the instance's `shaderpacks` folder. This shortcut appears only with Iris installed. The profile does not select a personal pack for you. A verified server's post-effects run after personal world rendering and before the HUD. Leaving a zone restores the underlying view without editing the player's shader settings. Neuron's server post-effects also work without Iris.
