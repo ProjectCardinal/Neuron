@@ -2,7 +2,7 @@ package org.projectcardinal.neuron
 
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
-import java.nio.ByteBuffer
+import org.projectcardinal.protocol.LinkWire
 import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.network.codec.StreamCodec
@@ -22,7 +22,7 @@ data class ModReport(val bytes: ByteArray) : CustomPacketPayload {
             { buf, report -> buf.writeBytes(report.bytes) },
             { buf ->
                 // The integrated floor fixture uses the same serverbound registry as the client.
-                require(buf.readableBytes() in 7..30_000) { "Invalid mod frame size" }
+                require(buf.readableBytes() in 7..LinkWire.MAX_FRAME) { "Invalid mod frame size" }
                 ModReport(ByteArray(buf.readableBytes()).also { buf.readBytes(it) })
             }
         )
@@ -56,15 +56,10 @@ object Inventory {
             ) { "Invalid mod metadata" }
         }
 
-        val chunks = mods.sortedBy { it.id }.chunked(16)
+        val chunks = mods.sortedBy { it.id }.chunked(LinkWire.PER_CHUNK)
         return chunks.mapIndexed { index, entries ->
             val body = JSON.toJson(entries).toByteArray()
-            ByteBuffer.allocate(5 + body.size)
-                .put(1)
-                .putShort(index.toShort())
-                .putShort(chunks.size.toShort())
-                .put(body)
-                .array()
+            LinkWire.Chunk(index,chunks.size).frame(body)
         }
     }
 }

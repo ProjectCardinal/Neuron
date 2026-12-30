@@ -2,8 +2,7 @@ package org.projectcardinal.neuron
 
 import java.io.IOException
 import java.net.URI
-import java.nio.ByteBuffer
-import java.nio.charset.StandardCharsets
+import org.projectcardinal.protocol.LinkWire
 import java.nio.file.Path
 import java.security.*
 import java.security.spec.X509EncodedKeySpec
@@ -17,7 +16,10 @@ class Link(private var entry: Directory, private val player: UUID, private val d
     private var offered: PublicKey? = null
     private var challenge: ByteArray? = null
     @Volatile private var deadline: Long = System.nanoTime() + TIMEOUT
-    @Volatile private var verified = false
+    enum class Phase { WAITING, OFFERED, CHALLENGED, VERIFIED }
+    @Volatile var phase = Phase.WAITING
+        private set
+    private val verified get() = phase == Phase.VERIFIED
 
     fun expired(now: Long): Boolean = !verified && now - deadline >= 0
 
@@ -28,8 +30,8 @@ class Link(private var entry: Directory, private val player: UUID, private val d
     // A status ping is advisory. Only a fresh signed configuration exchange establishes trust.
     @Synchronized
     fun offer(hello: ByteArray): Boolean {
-        if (offered != null || expired(System.nanoTime())) throw IllegalStateException("Unexpected network hello")
-        if (hello.size != HELLO_SIZE || hello[0].toInt() != VERSION || hello[1].toInt() != FEATURES) {
+        if (phase != Phase.WAITING || expired(System.nanoTime())) throw IllegalStateException("Unexpected network hello")
+        if (!LinkWire.accepts(hello)) {
             throw IOException("Incompatible ProjectCardinal network. Requires link v2 for 26.4.")
         }
         val der = Arrays.copyOfRange(hello, 2, HELLO_SIZE)
@@ -39,23 +41,25 @@ class Link(private var entry: Directory, private val player: UUID, private val d
             throw IOException("Network identity changed. Check with your host before using Edit > Forget trust.")
         }
         offered = candidate
+        phase = Phase.OFFERED
         if (!entry.pinned()) deadline = System.nanoTime() + CONSENT_TIMEOUT
         return !entry.pinned()
     }
 
     fun fingerprint(): String = fingerprint(checkNotNull(offered))
 
-    fun challengeFrame(): ByteArray = ByteBuffer.allocate(33).put(VERSION.toByte()).put(begin()).array()
+    fun challengeFrame(): ByteArray = LinkWire.challenge(begin())
 
     // Invoked only after approval or an exact match with the remembered identity.
     @Synchronized
     fun begin(): ByteArray {
-        if (offered == null || challenge != null || verified || expired(System.nanoTime())) {
+        if (phase != Phase.OFFERED || expired(System.nanoTime())) {
             throw IllegalStateException("Unexpected link request")
         }
         deadline = System.nanoTime() + TIMEOUT
         val nonce = ByteArray(32).also(RANDOM::nextBytes)
         challenge = nonce
+        phase = Phase.CHALLENGED
         return nonce.copyOf()
     }
 
@@ -63,20 +67,20 @@ class Link(private var entry: Directory, private val player: UUID, private val d
     fun accept(proof: ByteArray): Boolean {
         val nonce = challenge ?: return false
         val key = offered ?: return false
-        if (verified || expired(System.nanoTime()) || proof.size != 65 || proof[0].toInt() != VERSION) {
+        if (phase != Phase.CHALLENGED || expired(System.nanoTime()) || proof.size != 65 || proof[0].toInt() != VERSION) {
             return false
         }
-        val message = "projectcardinal:link/v2/26.4/07/" + player + "/" + HexFormat.of().formatHex(nonce)
+        val message = LinkWire.message(player, nonce)
         val verifier = Signature.getInstance("Ed25519")
         verifier.initVerify(key)
-        verifier.update(message.toByteArray(StandardCharsets.US_ASCII))
+        verifier.update(message)
         if (!verifier.verify(proof, 1, 64)) return false
         if (!entry.pinned()) {
             val trusted = entry.withIdentity(key)
             Directory.update(directory, entry, trusted)
             entry = trusted
         }
-        verified = true
+        phase = Phase.VERIFIED
         return true
     }
 
@@ -93,10 +97,10 @@ class Link(private var entry: Directory, private val player: UUID, private val d
     companion object {
         @JvmField val TIMEOUT: Long = TimeUnit.SECONDS.toNanos(15L)
         private val RANDOM: SecureRandom = SecureRandom()
-        const val VERSION = 2
-        const val FEATURES = 7
+        const val VERSION = LinkWire.VERSION
+        const val FEATURES = LinkWire.FEATURES
         // Mod inventory, resource packs, scenes.
-        const val HELLO_SIZE = 46
+        const val HELLO_SIZE = LinkWire.HELLO_SIZE
         private val CONSENT_TIMEOUT: Long = TimeUnit.SECONDS.toNanos(60L)
 
         @JvmStatic
