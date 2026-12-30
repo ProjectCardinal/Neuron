@@ -27,13 +27,48 @@ dependencies {
     def chatRestrictions = 'maven.modrinth:no-chat-restrictions:Fabric-MC26.4-v1.5.0'
     runtimeOnly chatRestrictions
     include chatRestrictions
-    // Optional at runtime. Neither Sodium nor its add-ons are bundled.
+    // The default profile installs Sodium separately from the standalone client JAR.
     compileOnly 'maven.modrinth:sodium:mc26.4-0.9.4-fabric'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.12.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.12.2'
 }
 
 java { toolchain.languageVersion = JavaLanguageVersion.of(25) }
+tasks.register('clientPack', Zip) {
+    archiveFileName = "neuron-${project.version}.mrpack"
+    destinationDirectory = layout.buildDirectory.dir('distributions')
+    from('pack/modrinth.index.json')
+    into('overrides/mods') { from tasks.named('jar') }
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+tasks.named('assemble') { dependsOn 'clientPack' }
+tasks.register('verifyClientPack') {
+    def pack = tasks.named('clientPack', Zip).flatMap { it.archiveFile }
+    inputs.file(pack)
+    doLast {
+        new java.util.zip.ZipFile(pack.get().asFile).withCloseable { zip ->
+            def index = new groovy.json.JsonSlurper().parse(zip.getInputStream(zip.getEntry('modrinth.index.json')))
+            assert index.game == 'minecraft' && index.formatVersion == 1
+            assert index.dependencies == [minecraft:'26.4','fabric-loader':'0.20.1']
+            assert zip.getEntry("overrides/mods/neuron-${project.version}.jar")?.size > 0
+            def files = index.files
+            assert files.size() == 5
+            ['sodium-', 'lithium-', 'ferritecore-', 'DistantHorizons-', 'fabric-api-'].each { prefix ->
+                assert files.count { it.path.startsWith('mods/'+prefix) } == 1
+            }
+            files.each { mod ->
+                assert mod.path ==~ /mods\/[a-zA-Z0-9+._-]+\.jar/
+                assert mod.env.client == 'required' && mod.env.server == 'unsupported'
+                assert mod.hashes.sha512 ==~ /[a-f0-9]{128}/
+                assert mod.hashes.sha1 ==~ /[a-f0-9]{40}/
+                assert mod.fileSize > 0 && mod.downloads.size() == 1
+                assert mod.downloads[0].startsWith('https://cdn.modrinth.com/data/')
+            }
+        }
+    }
+}
+tasks.named('check') { dependsOn 'verifyClientPack' }
 kotlin { jvmToolchain(25) }
 sourceSets.main.kotlin.srcDir 'protocol/src/main/kotlin'
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }

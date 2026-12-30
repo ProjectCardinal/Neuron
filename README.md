@@ -1,6 +1,8 @@
 # Neuron
 
-pigeon
+The default installation is `build/distributions/neuron-26.4.mrpack` from `./gradlew build`. Import it as a new instance in a Modrinth-compatible launcher. Use Java 25. The profile installs Fabric API, Sodium, Lithium, FerriteCore and Distant Horizons alongside Neuron. The index pins official downloads with SHA-512 hashes. The standalone JAR in `build/libs` remains available for existing custom profiles. Do not install both copies.
+
+On multiplayer, distant terrain relies on explored chunks or a compatible server LOD provider. A cinematic can only move through full chunks sent by the game server. Neuron does not install executable mods from cartridge servers.
 
 ## Minecraft Java 26.4
 

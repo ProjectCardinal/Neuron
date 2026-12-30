@@ -12,8 +12,21 @@ class PresentationTest {
         assertFalse(read("false",last=2400).ultimate)
         assertTrue(read("true",last=200).ultimate)
         assertThrows(IllegalArgumentException::class.java){read("true",first=1)}
-        assertThrows(IllegalArgumentException::class.java){read("true",last=201)}
+        assertFalse(read("true",last=6000).skippable)
+        assertThrows(IllegalArgumentException::class.java){read("true",last=Int.MAX_VALUE)}
         assertThrows(IllegalArgumentException::class.java){read("\"true\"")}
+    }
+    @Test fun serverDirectsLongIntroductions() {
+        fun read(skip:String, protect:Boolean,ultimate:Boolean=false)=StageData.decode(
+            """{"v":1,"revision":3,"world":"minecraft:overworld","ultimate":$ultimate,"startGameTick":12345,
+              "cinematic":{"id":"city","skippable":$skip,"protect":$protect},
+              "camera":[{"tick":0,"at":[0,1,0]},{"tick":6000,"at":[96,1,1]}]}""".toByteArray())
+        assertFalse(read("false",true).skippable)
+        assertEquals(12345L,read("true",false).startGameTick)
+        assertTrue(read("true",false).skippable)
+        assertThrows(IllegalArgumentException::class.java){read("true",true)}
+        assertThrows(IllegalArgumentException::class.java){read("true",false,true)}
+        assertThrows(IllegalArgumentException::class.java){read("1",false)}
     }
     private val sample="""{"v":1,"revision":1,"world":"minecraft:overworld","avatars":[{
         "uuid":"12345678-abcd-abcd-abcd-123456789abc","slots":{"head":"hat","back":"cloak"},

@@ -64,8 +64,9 @@ object Stage {
     var status = "Waiting for a floor"
         private set
     val lockAllowed get() = data?.root?.int("lock") == 1
-    val filming get() = !skipped && age <= (data?.camera?.lastOrNull()?.int("tick") ?: -1)
-    val canSkip get() = filming && data?.ultimate != true
+    private var lead = 0
+    val filming get() = !skipped && lead == 0 && age <= (data?.camera?.lastOrNull()?.int("tick") ?: -1)
+    val canSkip get() = filming && data?.skippable == true
     val root get() = data?.root ?: StageData.EMPTY
     var subtitle = ""
         private set
@@ -151,11 +152,15 @@ object Stage {
             }
             if (update.world != level.dimension().identifier().toString() ||
                 (owner === level && update.revision <= (data?.revision ?: 0))) return@registerGlobalReceiver
+            val offset = update.startGameTick?.let { level.gameTime - it } ?: 0L
+            if (offset < -100) { errors++; return@registerGlobalReceiver }
             reset()
             owner = level
             data = update
+            age = offset.coerceIn(0L,Int.MAX_VALUE.toLong()).toInt()
+            lead = (-offset).coerceAtLeast(0L).toInt()
             status = "Revision " + update.revision
-            skipped = !update.ultimate && (!PlayOptions.movies || reduced(mc))
+            skipped = update.skippable && (!PlayOptions.movies || reduced(mc))
             if (update.panels.any { it.id("id") == root.str("open") }) Play.pending = true
         }
     }
@@ -207,6 +212,7 @@ object Stage {
         data = null
         env = StageData.EMPTY
         age = 0
+        lead = 0
         lastAction = -10
         subtitle = ""
         fade = 0
@@ -238,6 +244,10 @@ object Stage {
             Soundscape.start(area)
         }
         if (!p.isAlive) endPlayback()
+        if (lead > 0 && !skipped) {
+            lead--
+            return
+        }
         else if (reduced(mc) || !PlayOptions.movies) skip()
         if (filming) {
             val frames = stage.camera
@@ -248,7 +258,7 @@ object Stage {
         } else { subtitle = ""; fade = 0 }
         Projections.tick(mc,stage,age)
         Soundscape.tick(mc,age)
-        age++
+        if (age < Int.MAX_VALUE) age++
     }
 
     @JvmStatic fun camera(partial: Float): DoubleArray? {
@@ -258,7 +268,7 @@ object Stage {
         val stage = data ?: return null
         val frames = stage.camera
         val t = if (reduced(mc)) {
-            if (!stage.ultimate) return null
+            if (stage.skippable) return null
             0f // Hold a single view for the same duration without a moving camera.
         } else age + partial
         val a = frames.lastOrNull { it.int("tick") <= t } ?: return null
@@ -267,7 +277,12 @@ object Stage {
         val start = a.xyz("at")
         val end = b.xyz("at")
         val position = Vec3(start[0],start[1],start[2]).lerp(Vec3(end[0],end[1],end[2]),u.toDouble())
-        if (p.distanceToSqr(position) > 32 * 32) return null
+        // The server controls range. Never point into a chunk the client hasn't received.
+        if (!p.level().hasChunkAt(net.minecraft.core.BlockPos.containing(position))) {
+            endPlayback()
+            status = "Camera path outside loaded terrain"
+            return null
+        }
         return doubleArrayOf(position.x, position.y, position.z,
             Math.IEEEremainder(a.number("yaw"),360.0) + Math.IEEEremainder(b.number("yaw")%360-a.number("yaw")%360,360.0)*u,
             (a.number("pitch")*(1-u)+b.number("pitch")*u).coerceIn(-90.0,90.0))

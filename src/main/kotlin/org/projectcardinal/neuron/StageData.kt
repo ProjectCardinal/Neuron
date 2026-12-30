@@ -35,7 +35,7 @@ internal data class StageData(
     val root: JsonObject, val revision: Int, val world: String,
     val zones: List<Zone>, val objects: List<JsonObject>, val camera: List<JsonObject>,
     val panels: List<JsonObject>, val avatars: Map<java.util.UUID,AvatarLook> = emptyMap(),
-    val ultimate: Boolean = false
+    val ultimate: Boolean = false, val skippable: Boolean = !ultimate, val startGameTick: Long? = null
 ) {
     data class Zone(val settings: JsonObject, val from: DoubleArray, val to: DoubleArray) {
         fun contains(x: Double, y: Double, z: Double) =
@@ -94,9 +94,22 @@ internal data class StageData(
                 it.xyz("at")
                 it.number("yaw"); it.number("pitch"); it.str("line")
                 if (it.has("sound")) it.id("sound")
-                t = it.bounded("tick",t+1..(if (ultimate) 200 else 2400))
+                t = it.bounded("tick",t+1..Int.MAX_VALUE-1)
             }
-            if (ultimate) require(camera.size >= 2 && camera.first().int("tick") == 0)
+            val policy = root.getAsJsonObject("cinematic")
+            if (ultimate || policy!=null) require(camera.size >= 2 && camera.first().int("tick") == 0)
+            val skippable = policy?.let {
+                it.id("id")
+                val skip = it.getAsJsonPrimitive("skippable")
+                val protect = it.getAsJsonPrimitive("protect")
+                require(skip != null && skip.isBoolean && protect != null && protect.isBoolean)
+                require(!skip.asBoolean || (!ultimate && !protect.asBoolean))
+                skip.asBoolean
+            } ?: !ultimate
+            val start = root.get("startGameTick")?.let {
+                require(camera.isNotEmpty() && it.isJsonPrimitive && it.asJsonPrimitive.isNumber)
+                it.asBigDecimal.longValueExact().also { n -> require(n >= 0) }
+            }
             val panels = root.rows("panels",16)
             panels.forEach { panel ->
                 validateTemplate(panel)
@@ -110,7 +123,7 @@ internal data class StageData(
             root.rows("skills",8).forEach { it.id("id"); it.str("name"); it.number("cooldown") }
             for (key in listOf("lock","combat","stamina","safe","shake")) root.number(key)
             for (key in listOf("title","floor","quest","open","notice","trail","impact")) root.str(key)
-            return StageData(root,root.int("revision"), world,zones,objects,camera,panels,AvatarLook.read(root),ultimate)
+            return StageData(root,root.int("revision"), world,zones,objects,camera,panels,AvatarLook.read(root),ultimate,skippable,start)
         }
     }
 }
