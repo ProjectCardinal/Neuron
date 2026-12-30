@@ -36,6 +36,7 @@ object Stage {
         private set
     fun disconnect() {
         StatusOverlay.reset()
+        DualSense.endLink()
         mastery = null
         reset()
     }
@@ -90,6 +91,7 @@ object Stage {
                 return@registerGlobalReceiver
             }
             StatusOverlay.apply(level,data)
+            data.feedback?.let { DualSense.cue(it,mc) }
         }
         PayloadTypeRegistry.clientboundPlay().register(MASTERY, StreamCodec.of(
             { b, s -> b.writeBytes(s.bytes) }, { b -> Progress(read(b, Mastery.MAX)) }
@@ -101,7 +103,14 @@ object Stage {
                 errors++
                 return@registerGlobalReceiver
             }
-            if (next.sequence > (mastery?.sequence ?: -1L)) mastery = next
+            val last = mastery
+            if (next.sequence > (last?.sequence ?: -1L)) {
+                if (last != null && next.trees.any { t ->
+                    val old = last.trees.find { it.id == t.id }
+                    old != null && t.level*100+t.xp > old.level*100+old.xp
+                }) StatusOverlay.masteryGain()
+                mastery = next
+            }
         }
         PayloadTypeRegistry.clientboundPlay().register(STAGE, StreamCodec.of(
             { b, s -> b.writeBytes(s.bytes) }, { b -> Message(read(b, StageData.MAX)) }

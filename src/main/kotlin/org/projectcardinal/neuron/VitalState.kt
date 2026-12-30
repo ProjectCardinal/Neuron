@@ -6,7 +6,7 @@ import kotlin.math.*
 
 internal data class VitalState(
     val self: Health?, val level: Int?, val clock: Int?, val party: List<Member>?,
-    val cursors: Map<UUID,String>, val stunTicks:Int
+    val cursors: Map<UUID,String>, val stunTicks:Int, val xp: Int? = null, val feedback: TriggerCue? = null
 ) {
     data class Health(val hp:Double,val max:Double) { val part get() = hp/max }
     data class Member(val name:String,val health:Health)
@@ -34,9 +34,55 @@ internal data class VitalState(
             }
             val duration=o.number("stunTicks")
             require(duration in 0.0..72000.0 && duration==duration.toInt().toDouble())
-            return VitalState(self,level,clock,party,cursors,duration.toInt())
+            val xp = if (o.has("xp")) o.number("xp").also {
+                require(it in 0.0..Int.MAX_VALUE.toDouble() && it % 1 == 0.0)
+            }.toInt() else null
+            return VitalState(self,level,clock,party,cursors,duration.toInt(),xp,
+                o.getAsJsonObject("feedback")?.let(TriggerCue::decode))
         }
     }
+}
+
+internal data class TriggerCue(val id:Int, val ticks:Int, val left:Int, val right:Int, val pulseMs:Int) {
+    companion object {
+        fun decode(o: JsonObject): TriggerCue {
+            fun field(key:String, range:IntRange):Int {
+                val v = o.get(key)
+                require(v != null && v.isJsonPrimitive && v.asJsonPrimitive.isNumber)
+                val n = v.asBigDecimal.intValueExact()
+                require(n in range)
+                return n
+            }
+            return TriggerCue(field("id",1..Int.MAX_VALUE),field("ticks",1..40),
+                field("left",0..100),field("right",0..100),field("pulseMs",0..200))
+        }
+    }
+}
+
+/** First snapshots establish baselines. Healing and duplicate packets never rearm the timer. */
+internal class VitalVisibility {
+    private var ticks = 0
+    private var previous: VitalState.Health? = null
+    private var xp: Int? = null
+    private var level: Int? = null
+    private var nativeXp: Int? = null
+    private var nativeLevel: Int? = null
+    val danger get() = (previous?.part ?: 1.0) <= .20
+    val visible get() = danger || ticks > 0
+
+    fun observe(hp: VitalState.Health, experience: Int?, rank: Int?, vanillaXp: Int, vanillaLevel: Int) {
+        if (previous?.let { hp.hp < it.hp } == true ||
+            gained(xp,experience) || gained(level,rank) ||
+            gained(nativeXp,vanillaXp) || gained(nativeLevel,vanillaLevel)) reveal()
+        previous = hp
+        xp = experience
+        level = rank
+        nativeXp = vanillaXp
+        nativeLevel = vanillaLevel
+    }
+    private fun gained(before: Int?, after: Int?) = before != null && after != null && after > before
+    fun reveal() { ticks = 100 }
+    fun tick() { if (ticks > 0) ticks-- }
 }
 
 /** Animate from the currently visible edge, even if a second hit interrupts healing. */

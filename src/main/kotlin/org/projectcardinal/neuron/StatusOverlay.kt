@@ -15,6 +15,13 @@ internal object StatusOverlay {
     private var state:VitalState?=null
     private var clockOrigin=0L
     private var stunRemaining=0
+    private var visibility = VitalVisibility()
+    val danger get() = visibility.danger
+    fun masteryGain() = visibility.reveal()
+    private fun health(p: Player) = state?.self ?: VitalState.Health(p.health.toDouble(),max(1f,p.maxHealth).toDouble())
+    private fun observe(p: Player) {
+        visibility.observe(health(p),state?.xp,state?.level,p.totalExperience,p.experienceLevel)
+    }
     private val gauges=mutableMapOf<String,Gauge>()
     private val markers=mutableListOf<Pair<LivingEntity,Int>>()
     private val white=0xfff9faff.toInt()
@@ -32,12 +39,15 @@ internal object StatusOverlay {
         markers.clear()
         owner=null
         state=null
+        visibility = VitalVisibility()
         stunRemaining=0
     }
     fun apply(level:ClientLevel, data:VitalState) {
         if (owner!==level) reset()
         owner=level
+        if ((state?.self == null) != (data.self == null)) visibility = VitalVisibility()
         state=data
+        mc.player?.let(::observe)
         stunRemaining=data.stunTicks
         clockOrigin=level.overworldClockTime
     }
@@ -60,6 +70,8 @@ internal object StatusOverlay {
         val p=mc.player ?: return
         val world=mc.level ?: return
         if (world!==owner) { reset(); owner=world }
+        if (!mc.isPaused) visibility.tick()
+        observe(p)
         if (stunRemaining>0 && !mc.isPaused) stunRemaining--
         if (p.tickCount%3!=0) return
         markers.clear()
@@ -78,6 +90,7 @@ internal object StatusOverlay {
         val camera=mc.gameRenderer.mainCamera()
         val forward=camera.forwardVector()
         for ((e,rgb) in markers) {
+            if (danger && rgb != 0xffec1a29.toInt() && rgb != 0xffb30f38.toInt() && rgb != 0xffff8a20.toInt()) continue
             if (!e.isAlive || e.level()!==owner || e.isInvisibleTo(p) || e.isSpectator) continue
             val head=e.getPosition(partial).add(0.0,e.bbHeight+.32,0.0)
             val rel=head.subtract(camera.position())
@@ -152,18 +165,25 @@ internal object StatusOverlay {
         val w=g.guiWidth(); val h=g.guiHeight()
         val ticks=live?.clock?.let { it+world.overworldClockTime-clockOrigin } ?: world.overworldClockTime
         val time=Gauge.time(ticks)
-        if ("Clock" !in PlayOptions.hidden) {
+        if (!danger && "Clock" !in PlayOptions.hidden) {
             val (cx,cy)=PlayOptions.box("Clock",w,h)
             g.fill(cx,cy,cx+44,cy+14,0x90232730.toInt())
             g.fill(cx,cy,cx+2,cy+14,0xbbffffff.toInt())
             g.centeredText(mc.font,time,cx+23,cy+3,white)
         }
-        if ("Vitals" in PlayOptions.hidden) return
-        val own=live?.self ?: VitalState.Health(p.health.toString().toDouble(),max(1f,p.maxHealth).toString().toDouble())
+        if ("Vitals" in PlayOptions.hidden && !danger) return
+        val own=health(p)
         val party=live?.party ?: Stage.root.rows("party",8).map { m ->
             VitalState.Member(m.str("name",32),VitalState.Health(m.number("hp"),max(.001,m.number("maxHp",1.0))))
         }
-        val members=party.filter { !it.name.equals(p.name.string,true) }
+        val members=party.filter { !danger && !it.name.equals(p.name.string,true) }
+        val personal = visibility.visible
+        if (!personal && stunRemaining>0) g.centeredText(mc.font,"Stunned",w/2,h/2+20,0xffffdb46.toInt())
+        if (!personal && members.isEmpty()) {
+            if (gauges.size>1) gauges.clear()
+            gauges.getOrPut("self") { Gauge(own.part) }.sample(own.part,0,true)
+            return
+        }
         val (px,py)=PlayOptions.box("Vitals",w,h)
         val scale=minOf(PlayOptions.scale/100f,w/355f, (h-36f)/(30+members.size*17))
         g.pose().pushMatrix().translate(px.toFloat(),py.coerceAtMost((h-4-scale*(30+members.size*17)).toInt()).toFloat()).scale(scale)
@@ -175,10 +195,13 @@ internal object StatusOverlay {
             val part=hp.part.coerceIn(0.0,1.0)
             return gauges.getOrPut(key) { Gauge(part) }.sample(part,now,reduced)
         }
-        panel(g,0,PERSONAL_WIDTH,20)
-        text(g,p.name.string,20,6,32,.94f)
-        gauge(g,56,4,116,true,edge("self",own),own.part)
-        if (live!=null && stunRemaining>0) {
+        val current = edge("self",own)
+        if (personal) {
+            panel(g,0,PERSONAL_WIDTH,20)
+            text(g,p.name.string,20,6,32,.94f)
+            gauge(g,56,4,116,true,current,own.part)
+        }
+        if (personal && live!=null && stunRemaining>0) {
             for(i in 0..9) {
                 val x=175-i/2
                 g.fill(x,4+i,x+11,5+i,0xfff1dc24.toInt())
@@ -186,12 +209,14 @@ internal object StatusOverlay {
             val bolt=intArrayOf(181,184,179,182,177,180,176,182,178,181,177,179,175,177,174,175)
             for(i in 0..7) g.fill(bolt[2*i],5+i,bolt[2*i+1],6+i,dark)
         }
-        g.fill(116,15,159,28,0xb51a1c22.toInt())
-        g.fill(160,15,182,28,0xb51a1c22.toInt())
-        text(g,hpLabel(p),119,19,37,.72f)
-        text(g,"LV. "+(live?.level ?: p.experienceLevel),162,19,18,.72f)
+        if (personal) {
+            g.fill(116,15,159,28,0xb51a1c22.toInt())
+            g.fill(160,15,182,28,0xb51a1c22.toInt())
+            text(g,hpLabel(p),119,19,37,.72f)
+            text(g,"LV. "+(live?.level ?: p.experienceLevel),162,19,18,.72f)
+        }
         members.forEachIndexed { i,member ->
-            val y=22+i*17
+            val y=(if (personal) 22 else 0)+i*17
             panel(g,y,115,15)
             text(g,member.name,20,y+4,31,.78f)
             gauge(g,54,y+4,55,false,edge("party/"+member.name,member.health),member.health.part)

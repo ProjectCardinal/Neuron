@@ -19,6 +19,10 @@ object DualSense {
     private var previous = 0
     private var swinging = false
     private var resistance = -1
+    private var lastCue = 0
+    private var cue: TriggerCue? = null
+    private var until = 0L
+    private var ready = 0L
     private var led = -1
     private val held = mutableSetOf<KeyMapping>()
     var status = "Searching"
@@ -52,17 +56,38 @@ object DualSense {
             SDL_RumbleGamepad(pad, 19000, 28000, ms)
     }
 
-    private fun force(value: Int) {
-        if (value == resistance) return
-        resistance = value
+    internal fun cue(next: TriggerCue, mc: Minecraft) {
+        if (next.id <= lastCue) return
+        lastCue = next.id
+        val now = System.nanoTime()
+        if (pad == 0L || !PlayOptions.serverFeedback || !mc.isWindowActive || mc.gui.screen() != null ||
+            mc.gui.overlay() != null || mc.player?.isAlive != true || Stage.filming || (ready != 0L && now < ready)) return
+        cue = next
+        until = now + next.ticks * 50_000_000L
+        ready = until + 250_000_000L
+        if (next.pulseMs > 0) pulse(next.pulseMs)
+    }
+
+    fun endLink() {
+        lastCue = 0
+        ready = 0L
+        release()
+    }
+
+    private fun force(value: Int, left: Int = value / 2) {
+        val pair = (left shl 8) or value
+        if (pair == resistance) return
+        resistance = pair
         MemoryStack.stackPush().use { stack ->
-            val bytes = InputMath.resistance(value / 2, value)
+            val bytes = InputMath.resistance(left, value)
             val sent = SDL_SendGamepadEffect(pad, stack.malloc(bytes.size).put(bytes).flip())
             status = if (sent) "DualSense" else "Pad / no triggers"
         }
     }
 
     private fun release() {
+        if (cue != null && pad != 0L) SDL_RumbleGamepad(pad,0,0,0)
+        cue = null
         held.forEach { it.isDown = false }
         held.clear()
         if (pad != 0L) force(0)
@@ -173,7 +198,10 @@ object DualSense {
         hold(o.keyUse, axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > .2, true)
         if (TargetLock.target == null) p.turn(axis(SDL_GAMEPAD_AXIS_RIGHTX)*PlayOptions.look, axis(SDL_GAMEPAD_AXIS_RIGHTY)*PlayOptions.look)
         val strength = PlayOptions.strength
-        force(when {
+        val active = cue?.takeIf { PlayOptions.serverFeedback && System.nanoTime() < until }
+        cue = active
+        if (active != null) force(strength * active.right / 100, strength * active.left / 100)
+        else force(when {
             p.isUsingItem -> strength
             TargetLock.target != null -> strength * 3 / 4
             !p.mainHandItem.isEmpty -> strength / 2

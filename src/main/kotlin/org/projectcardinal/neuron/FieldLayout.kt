@@ -20,11 +20,11 @@ data class EyeMotion(val yaw: Float, val pitch: Float) {
 }
 
 internal class FieldLayout(width: Int, private val height: Int) {
-    val row = (height / 12).coerceIn(18, 24)
-    val gap = 10
-    val main = (width / 5).coerceIn(72, 94)
+    val row = (height / 14).coerceIn(16, 22)
+    val gap = 8
+    val main = (width / 6).coerceIn(60, 84)
     val sub = main + 12
-    val card = (width * 3 / 10).coerceIn(96, 140)
+    val card = (width / 4).coerceIn(86, 126)
     val left = (width - main - sub - card - gap * 2) / 2
     val middle = left + card + gap
     val right = middle + sub + gap

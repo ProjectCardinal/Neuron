@@ -9,6 +9,7 @@ import net.minecraft.client.input.KeyEvent
 import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
+import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.world.item.Items
 import net.minecraft.world.item.ItemStack
 import org.projectcardinal.neuron.Mastery.Node
@@ -53,6 +54,8 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
     private val clock get() = System.nanoTime()/1e9
     private var purchase: Button? = null
     private val stacks = mutableMapOf<String,ItemStack>()
+    private val textures = mutableMapOf<String,Identifier?>()
+    private var drawnSequence = -1L
     private val tiles = Identifier.withDefaultNamespace("textures/block/deepslate_tiles.png")
     private data class Spot(val node: Node, val x: Double, val y: Double)
     private val pick get() = if (overview) general?.picks?.get(selected) else null
@@ -272,6 +275,10 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
     }
 
     private fun icon(id: String) = stacks.getOrPut(id) {
+        if (id.startsWith("minecraft:")) {
+            val item = BuiltInRegistries.ITEM.getOptional(Identifier.parse(id)).orElse(Items.AMETHYST_SHARD)
+            return@getOrPut ItemStack(if (item == Items.AIR) Items.AMETHYST_SHARD else item)
+        }
         ItemStack(when(id) {
             "apple" -> Items.APPLE
             "crystal" -> Items.AMETHYST_SHARD
@@ -338,6 +345,19 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
         g.pose().popMatrix()
     }
 
+    private fun glyph(g:GuiGraphicsExtractor,n:Node,fallback:String,x:Double,y:Double,size:Double) {
+        val key = n.style.texture
+        if (key != null && !textures.containsKey(key)) {
+            val asset = Identifier.fromNamespaceAndPath("projectcardinal","textures/gui/skills/$key.png")
+            textures[key] = asset.takeIf { minecraft.resourceManager.getResource(it).isPresent }
+        }
+        val texture = key?.let { textures[it] }
+        if (texture == null) return item(g,n.style.item ?: fallback,x,y,size)
+        g.pose().pushMatrix().translate(x.toFloat(),y.toFloat()).scale((size/16).toFloat())
+        g.blit(GuiPipeline.TEXTURED,texture,-8,-8,0f,0f,16,16,16,16)
+        g.pose().popMatrix()
+    }
+
     private fun route(g:GuiGraphicsExtractor,a:Spot,b:Spot,ink:Int,lit:Boolean,solid:Boolean) {
         val dx=b.x-a.x
         val dy=b.y-a.y
@@ -367,6 +387,7 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
             val hot=b.node.id in path
             val ink=when {
                 hot -> c.light
+                b.node.style.holder != null -> b.node.style.holder
                 main -> color(b.node.icon)
                 b.node.unlocked -> c.accent
                 else -> c.muted
@@ -388,6 +409,7 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
             val active=n.unlocked
             val ready=n.requires.all { t.byId.getValue(it).unlocked }
             val hue=when {
+                n.style.holder != null -> n.style.holder
                 origin || n.unique -> gold
                 main -> color(n.icon)
                 active || hot -> c.accent
@@ -414,7 +436,7 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
                 }
             }
             val slot=if(main) general?.picks?.get(n.id)?.number else null
-            val glyph=when (slot) {
+            val fallback=when (slot) {
                 2,3,5,6,8 -> when(n.icon) {
                     "strength" -> "fire"
                     "agility" -> "feather"
@@ -425,7 +447,7 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
                 }
                 else -> n.icon
             }
-            item(g,glyph,x,y,radius*1.48)
+            glyph(g,n,fallback,x,y,radius*1.48)
             if (active && !origin) {
                 g.fill(left+2,top+w-1,left+w-2,top+w+1,hue)
             } else if (main && ready && !origin) {
@@ -454,8 +476,9 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
             val scale=min(1f,(w-measure-32)/max(1,font.width(t.name)))
             g.fill(split,y,split+w,y+rowHeight-1,if (active || hot) c.hover else c.panel)
             if (active) g.fill(split,y,split+2,y+rowHeight-1,c.accent)
-            val glyph=if (isRoot) "star" else t.nodes.firstOrNull { it.requires.isEmpty() && !it.unique }?.icon ?: t.id
-            item(g,glyph,split+12.0,mid.toDouble(),14.0)
+            val root=t.nodes.firstOrNull { it.requires.isEmpty() && !it.unique }
+            if (root==null) item(g,t.id,split+12.0,mid.toDouble(),14.0)
+            else glyph(g,root,root.icon,split+12.0,mid.toDouble(),14.0)
             text(g,t.name,split+23.0+font.width(t.name)*scale/2,mid.toDouble(),if(active) c.light else c.text,scale)
             text(g,amount,width-14.0-measure/2,mid.toDouble(),if(isRoot) gold else c.muted,.77f)
             if(!isRoot) g.fill(split+3,y+rowHeight-2,split+3+(w-4)*(if(t.level>=1000) 100 else t.xp)/100,y+rowHeight-1,c.accent)
@@ -481,7 +504,7 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
             }
         }
         val stat=if (overview) general?.picks?.get(n.id) else null
-        val hue=if(n.unique) gold else color(n.icon)
+        val hue=n.style.holder ?: if(n.unique) gold else color(n.icon)
         if (overview && stat==null) {
             val stats=general?.tracks.orEmpty()
             val step=min(14f,(bottom-top-6f)/max(1,stats.size))
@@ -490,7 +513,7 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
             for ((i,track) in stats.withIndex()) {
                 val rank="${track.slots.count { it.owned }}/${track.slots.size}"
                 val col=((width-split-23)/factor).toInt()
-                val ink=color(track.id)
+                val ink=track.slots.first().style.holder ?: color(track.id)
                 g.pose().pushMatrix().translate(split+7f,top+3f+step*(i+.5f)).scale(factor)
                 g.text(font,font.plainSubstrByWidth(track.name,col-font.width(rank)-5),0,-4,ink,false)
                 g.text(font,rank,col-font.width(rank),-4,c.text,false)
@@ -509,6 +532,12 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
                 else -> "Cost  1 point"
             },if(left>0) c.muted else gold)
             if (feedback.isNotBlank()) wrap(feedback,c.light)
+            val parents = n.requires.filter { it != "origin" }
+            if (parents.isNotEmpty()) wrap("Prerequisites",c.muted)
+            for (id in parents) {
+                val parent=t.byId.getValue(id)
+                wrap(parent.name,if(parent.unlocked) c.accent else c.muted)
+            }
         } else {
             if (n.unique) wrap("Unique",gold)
             else {
@@ -524,6 +553,7 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
                 }
             }
         }
+        n.style.effects.forEach { wrap(it,hue) }
         val h=bottom-top
         val spacing=((h/scale-30)/max(1,lines.size)).toInt().coerceIn(10,12)
         maxScroll=max(0,30+lines.size*spacing-(h/scale).toInt())
@@ -531,7 +561,7 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
         g.fill(split,top,width-9,bottom,c.panel)
         g.enableScissor(split,top,width-8,bottom)
         g.pose().pushMatrix().translate(split+7f,top-infoScroll*scale).scale(scale)
-        item(g,n.icon,8.0,13.0,16.0)
+        glyph(g,n,n.icon,8.0,13.0,16.0)
         g.text(font,font.plainSubstrByWidth(n.name,w-20),20,9,c.text,false)
         g.fill(0,24,w,25,c.border)
         lines.forEachIndexed { i,(line,ink) -> g.text(font,line,0,30+i*spacing,ink,false) }
@@ -544,6 +574,12 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
     }
 
     override fun extractBackground(g:GuiGraphicsExtractor) {
+        val sequence = Stage.mastery?.sequence ?: -1L
+        if (sequence != drawnSequence) {
+            drawnSequence=sequence
+            stacks.clear()
+            textures.clear()
+        }
         super.extractBackground(g)
         val t=tree ?: return
         val c=palette()

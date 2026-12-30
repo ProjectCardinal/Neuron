@@ -19,6 +19,7 @@ object PlayOptions {
     var strength = option("strength",80,160)
     var look = option("look",60,120)
     var rumble = flag("rumble")
+    var serverFeedback = flag("serverFeedback")
     var hud = flag("hud")
     var movies = flag("movies")
     var audio = option("audio",75,100)
@@ -66,7 +67,7 @@ object PlayOptions {
             }
         }
         val state = mapOf("controller" to controller, "dead" to dead, "strength" to strength,
-            "look" to look, "rumble" to rumble, "hud" to hud, "movies" to movies,
+            "look" to look, "rumble" to rumble, "serverFeedback" to serverFeedback, "hud" to hud, "movies" to movies,
             "audio" to audio, "right" to right, "scale" to scale, "compact" to compact)
         state.forEach { (id,value) -> prefs.setProperty(id,value.toString()) }
         error = runCatching { Files.newOutputStream(file).use { prefs.store(it,"Neuron") } }.isFailure
@@ -92,8 +93,10 @@ class PlaySettings(parent: Screen) : RigScreen(parent, "PLAY") {
             choice(2,"Rumble   " + state(o.rumble),Target.HAND) { o.rumble = !o.rumble }
             choice(3,"Dead zone   " + o.dead + "%",Target.ARM) { o.dead = if (o.dead>=35) 5 else o.dead+5 }
             choice(4,"Look speed   " + o.look,Target.EYE) { o.look = if (o.look>=120) 20 else o.look+20 }
-            nav(5,DualSense.status,Target.HAND) { if (o.rumble) DualSense.pulse(150) }
-            nav(6,"Display & audio",Target.EYE) { pad=false; rebuildWidgets() }
+            choice(5,"Server feedback   " + state(o.serverFeedback),Target.HAND) { o.serverFeedback = !o.serverFeedback }
+            val half = (panelWidth - 4) / 2
+            button(DualSense.status,left,row(6),half,false) { if (o.rumble) DualSense.pulse(150) }
+            button("Display",left+half+4,row(6),panelWidth-half-4,false) { pad=false; rebuildWidgets() }
         } else {
             choice(0,"Neuron HUD   " + state(o.hud),Target.EYE) { o.hud = !o.hud }
             nav(1,"Edit HUD layout",Target.EYE) { minecraft.gui.setScreen(HudEditor(this)) }

@@ -4,6 +4,8 @@ pigeon
 
 ## Minecraft Java 26.4
 
+Personal vitals appear for five seconds after damage, experience or mastery gains. At 20% health or below the bar stays visible while secondary Neuron HUD elements recede. Play settings include a separate switch for server controller feedback. See the sibling Brain checkout's `ClientMod/CLIENT_BOUNDARIES.md` and `PROTOCOL_SPEC.md` for server pack art, skill styles, XP and controller cues.
+
 On a linked server, press **E** (your inventory binding) to open the floating field menu. The world keeps running. Choose **Inventory** to use your normal slots or crafting grid. Mounted inventories and open containers keep their normal controls. **M** still opens the System Panel.
 
 Choose a section on the right, then a shortcut on its left. **Settings → All settings** opens the full Neuron settings screen. Use the mouse, arrow keys and Enter, or the D-pad and confirm. **E** or **Esc** closes the field menu and restores mouse look. Set Screen Effects to zero to disable the camera movement and panel transitions. The menu uses Minecraft's Menu Background Blur setting.

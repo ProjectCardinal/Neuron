@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
@@ -47,6 +48,14 @@ object Play {
             Stage.disconnect()
             last = null
             damageAt = -100
+        }
+        // Preserve survival information without duplicating the Neuron health and level labels.
+        for (id in listOf(VanillaHudElements.HEALTH_BAR, VanillaHudElements.EXPERIENCE_LEVEL)) {
+            HudElementRegistry.replaceElement(id) { vanilla -> HudElement { graphics ->
+                val mc = Minecraft.getInstance()
+                if (!PlayOptions.hud || !ScenePlayer.verified(mc.connection) ||
+                    ("Vitals" in PlayOptions.hidden && !StatusOverlay.danger)) vanilla.extractRenderState(graphics)
+            } }
         }
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,asset("status")) { graphics -> draw(graphics) }
     }
@@ -124,6 +133,7 @@ object Play {
                 g.fill(u,v,u-dx,v-4*dy,c.accent)
             }
         }
+        if (StatusOverlay.danger) return
         val elapsed = p.tickCount-damageAt
         if (elapsed in 0..16) g.centeredText(f,"-"+(hit*10).toInt()/10f,w/2+25,h/2-10-elapsed,c.light)
         if (!compact) {

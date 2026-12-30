@@ -7,7 +7,8 @@ class General private constructor(
     val points: Int, val next: Int, val tracks: List<Track>, val accepted: Boolean?
 ) {
     data class Track(val id: String, val name: String, val bonus: String, val slots: List<Slot>)
-    data class Slot(val x: Int, val y: Int, val parents: List<Int>, val owned: Boolean)
+    data class Slot(val x: Int, val y: Int, val parents: List<Int>, val owned: Boolean,
+                    val style: SkillStyle = SkillStyle.DEFAULT)
     data class Pick(val track: Track, val number: Int, val slot: Slot)
 
     val picks = tracks.flatMap { track ->
@@ -18,8 +19,9 @@ class General private constructor(
         add(Mastery.Node("origin", "General", 0, true, emptyList(), "star", "", false))
         for ((id,pick) in picks) {
             val track = pick.track
-            add(Mastery.Node(id, track.name, 0, pick.slot.owned,
-                pick.slot.parents.map { key(track.id, it) }, track.id, track.bonus, false))
+            val style = pick.slot.style
+            add(Mastery.Node(id, style.label ?: track.name + " " + pick.number, 0, pick.slot.owned,
+                pick.slot.parents.map { key(track.id, it) }, track.id, track.bonus, false,style))
         }
     })
 
@@ -39,6 +41,11 @@ class General private constructor(
                 require(ids.add(id))
                 val nodes = row.getAsJsonArray("nodes")
                 require(nodes.size() in 1..12)
+                val style = SkillStyle.read(row.getAsJsonObject("style"))
+                val overrides = row.getAsJsonObject("styles")
+                require(overrides == null || overrides.keySet().all { key ->
+                    key.toIntOrNull()?.let { it in 1..nodes.size() && it.toString() == key } == true
+                })
                 val owned = row.getAsJsonArray("owned").map { it.asInt }
                 require(owned.distinct().size == owned.size && owned.all { it in 1..nodes.size() })
                 val slots = nodes.mapIndexed { i, raw ->
@@ -50,7 +57,7 @@ class General private constructor(
                     val parents = cell.drop(2).map { it.asInt }
                     require(parents.distinct().size == parents.size && parents.all { it in 0..i })
                     if (i+1 in owned) require(parents.all { it == 0 || it in owned })
-                    Slot(x,y,parents,i+1 in owned)
+                    Slot(x,y,parents,i+1 in owned,SkillStyle.read(overrides?.getAsJsonObject((i+1).toString()),style))
                 }
                 Track(id,row.str("name"),row.str("bonus"),slots)
             }

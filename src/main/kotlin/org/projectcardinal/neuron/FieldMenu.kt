@@ -189,7 +189,9 @@ class FieldMenu : Screen(Component.literal("Field menu")) {
             FieldArt.panel(g,x,y,w,h,false,false)
             g.fill(x+1,y,x+w-1,y+2,GOLD)
             val title = entry?.message?.string ?: tab.label
-            g.text(font,font.plainSubstrByWidth(title,w-16),x+8,y+8,INK,false)
+            g.pose().pushMatrix().translate(x+8f,y+8f).scale(minOf(1f,(w-16f)/maxOf(1,font.width(title))))
+            g.text(font,title,0,0,INK,false)
+            g.pose().popMatrix()
             g.fill(x+8,y+21,x+w-8,y+22,0x4250687e)
             val textWidth = ((w-16)/detailScale).toInt()
             g.pose().pushMatrix().translate(x+8f,y+27f).scale(detailScale)
@@ -216,7 +218,7 @@ class FieldMenu : Screen(Component.literal("Field menu")) {
             val mid = y + height/2
             FieldArt.panel(g,x,y,width,height,current,hot)
             if (current) {
-                for (i in 0..4) g.fill(x-10+i,mid-4+i,x-9+i,mid+5-i,WHITE)
+                for (i in 0..4) g.fill(x-layout.gap+i,mid-4+i,x-layout.gap+1+i,mid+5-i,WHITE)
             }
             val inset = 5 + (8 * detailScale).roundToInt()
             g.pose().pushMatrix().translate((x+inset).toFloat(),mid.toFloat()).scale(detailScale)

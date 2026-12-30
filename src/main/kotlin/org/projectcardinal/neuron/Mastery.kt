@@ -45,7 +45,7 @@ data class Mastery(val sequence: Long, val trees: List<Tree>, val general: Gener
 
     data class Node(val id: String, val name: String, val at: Int, val unlocked: Boolean,
         val requires: List<String>, val icon: String, val description: String,
-        val unique: Boolean)
+        val unique: Boolean, val style: SkillStyle = SkillStyle.DEFAULT)
 
     companion object {
         const val MAX = 16384
@@ -62,6 +62,7 @@ data class Mastery(val sequence: Long, val trees: List<Tree>, val general: Gener
                 val level = tree.int("level",-1)
                 val xp = tree.int("xp",-1)
                 require(level in 0..1000 && xp in 0..99 && (level < 1000 || xp == 0))
+                val style = SkillStyle.read(tree.getAsJsonObject("style"))
                 val nodes = tree.rows("nodes",32).map { n ->
                     val unique = n.get("unique")?.asBoolean ?: false
                     // Older servers included secret unlock rules. Never retain those on the client.
@@ -74,8 +75,9 @@ data class Mastery(val sequence: Long, val trees: List<Tree>, val general: Gener
                     require(parents.distinct().size == parents.size)
                     val unlocked = n.get("unlocked").asBoolean
                     require(!unique || unlocked)
-                    Node(if (legacy) name else n.id("id"),name,at,unlocked,parents,
-                        n.str("icon"),n.str("description",160),unique)
+                    val visual = SkillStyle.read(n.getAsJsonObject("style"),style)
+                    Node(if (legacy) name else n.id("id"),visual.label ?: name,at,unlocked,parents,
+                        n.str("icon"),n.str("description",160),unique,visual)
                 }
                 Tree(id,tree.str("name"),level,xp,nodes)
             }
