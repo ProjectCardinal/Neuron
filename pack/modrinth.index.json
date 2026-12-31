@@ -1,0 +1,132 @@
+{
+  "formatVersion": 1,
+  "game": "minecraft",
+  "versionId": "26.4-r2",
+  "name": "Project Cardinal - Neuron",
+  "files": [
+    {
+      "path": "mods/DistantHorizons-3.5.0-26.4.1-fabric-neoforge.jar",
+      "hashes": {
+        "sha512": "fe151143d55f54774a913a6cbd767de0c15cf520a4f2204041c68f856cd2a147fe65a4e9155f1b56865811eba1ef0707b6883ae89a8550076e77ef38de865586",
+        "sha1": "0a19a29760b2bef21fb5eeab5a3b69f6692e2ef9"
+      },
+      "env": {
+        "client": "required",
+        "server": "unsupported"
+      },
+      "downloads": [
+        "https://cdn.modrinth.com/data/uCdwusMi/versions/uKIztHql/DistantHorizons-3.5.0-26.4.1-fabric-neoforge.jar"
+      ],
+      "fileSize": 29832332
+    },
+    {
+      "path": "mods/entityculling-fabric-1.12.3-mc26.4.jar",
+      "hashes": {
+        "sha512": "5daf2bded02d9c6648bea87febe9d2d5a870b66c36057543126bfb16efe10201ade14fd86a0627c4216f080c2f1cee405217205595d0cba51ef593e5de39d44f",
+        "sha1": "e4125a71ac38e06a85d3bef9e2dc0f18558dbebb"
+      },
+      "env": {
+        "client": "required",
+        "server": "unsupported"
+      },
+      "downloads": [
+        "https://cdn.modrinth.com/data/NNAgCjsB/versions/kPeEL9g4/entityculling-fabric-1.12.3-mc26.4.jar"
+      ],
+      "fileSize": 1525850
+    },
+    {
+      "path": "mods/fabric-api-0.169.4+26.4.jar",
+      "hashes": {
+        "sha1": "c2730283756428794d1f7c779139f44882f0bc78",
+        "sha512": "2fedf0a73f9cee4470fd84c3e6b39413f0a04d84d7a490ea47670747fb026d42d58fae04dd45113ce86e4f6f22fa52bf850d999af68e4260d3df8bde6ddc7dbb"
+      },
+      "env": {
+        "client": "required",
+        "server": "unsupported"
+      },
+      "downloads": [
+        "https://cdn.modrinth.com/data/P7dR8mSH/versions/7GNp109z/fabric-api-0.169.4%2B26.4.jar"
+      ],
+      "fileSize": 1839181
+    },
+    {
+      "path": "mods/ferritecore-9.0.0-fabric.jar",
+      "hashes": {
+        "sha1": "eac76ff0f3753422c61b2c44487d0d195d88d4bc",
+        "sha512": "d81fa97e11784c19d42f89c2f433831d007603dd7193cee45fa177e4a6a9c52b384b198586e04a0f7f63cd996fed713322578bde9a8db57e1188854ae5cbe584"
+      },
+      "env": {
+        "client": "required",
+        "server": "unsupported"
+      },
+      "downloads": [
+        "https://cdn.modrinth.com/data/uXXizFIs/versions/d5ddUdiB/ferritecore-9.0.0-fabric.jar"
+      ],
+      "fileSize": 72677
+    },
+    {
+      "path": "mods/iris-fabric-1.12.5+mc26.4.1.jar",
+      "hashes": {
+        "sha1": "add77f9aecc9426eb8ed566d90115a2b88c672fa",
+        "sha512": "3b5e22f800751527dc4aec523b63cee8f227de561f191b639a82fc82439a53e3a6bfc3be9388c811511076c61744489e3c9d273c5c954f4ee3c70c81d5c0e0a2"
+      },
+      "env": {
+        "client": "required",
+        "server": "unsupported"
+      },
+      "downloads": [
+        "https://cdn.modrinth.com/data/YL57xq9U/versions/nBF8yX1c/iris-fabric-1.12.5%2Bmc26.4.1.jar"
+      ],
+      "fileSize": 3358877
+    },
+    {
+      "path": "mods/Ixeris-4.7.1+26.4-fabric.jar",
+      "hashes": {
+        "sha512": "fea877e09941853e48a6e3f9f748b9a075e9554c7699b325173a704458829c21e23fd0203ed3f1751679d6fad01764e2fccf646a9c19eab76fb289e22be4e98f",
+        "sha1": "58b541f6ac1463a6532134a60920b9d42350806e"
+      },
+      "env": {
+        "client": "required",
+        "server": "unsupported"
+      },
+      "downloads": [
+        "https://cdn.modrinth.com/data/p8RJPJIC/versions/NUWq00pf/Ixeris-4.7.1%2B26.4-fabric.jar"
+      ],
+      "fileSize": 768961
+    },
+    {
+      "path": "mods/lithium-fabric-0.27.1+mc26.4.jar",
+      "hashes": {
+        "sha512": "fa48f8b2626f7186eb8764dd29e946f489e0b158696e69e1626a204b0036d1d95964f50f774ab18097ed4b71ffeafd6b9d1b1fb8ca10eaa1eec10d1ca2b2599a",
+        "sha1": "990e22075068ae96cbf3c2f4400fd8e1fc893f64"
+      },
+      "env": {
+        "client": "required",
+        "server": "unsupported"
+      },
+      "downloads": [
+        "https://cdn.modrinth.com/data/gvQqBUqZ/versions/8yeb3Imo/lithium-fabric-0.27.1%2Bmc26.4.jar"
+      ],
+      "fileSize": 926695
+    },
+    {
+      "path": "mods/sodium-fabric-0.9.4+mc26.4.jar",
+      "hashes": {
+        "sha512": "e4dea8840af5397584f0b665b6acc551ce0170e41f47428b11f18755269203c7ab3133d89e171ea28af14dfdad279e328252246e7d1d137315e258df6cb3f391",
+        "sha1": "db5d21e783f2cf8d8beaaca2e4e41acf39368463"
+      },
+      "env": {
+        "client": "required",
+        "server": "unsupported"
+      },
+      "downloads": [
+        "https://cdn.modrinth.com/data/AANobbMI/versions/Q5eO2uNw/sodium-fabric-0.9.4%2Bmc26.4.jar"
+      ],
+      "fileSize": 2228088
+    }
+  ],
+  "dependencies": {
+    "minecraft": "26.4",
+    "fabric-loader": "0.20.1"
+  }
+}
