@@ -94,8 +94,17 @@ class ServerEditor(private val parent: ServersScreen, private val original: Dire
     private fun write(entry: Directory?): Boolean {
         try {
             Directory.update(FILE, original, entry)
+            if (original != null && original.address()!=entry?.address()) CartridgeLibrary.forget(original)
             parent.saved(entry, original==null && entry!=null)
             return true
+        } catch (duplicate: Directory.Duplicate) {
+            val found = duplicate.existing
+            minecraft.gui.setScreen(ConfirmScreen(
+                { open -> if (open) parent.saved(found) else minecraft.gui.setScreen(this) },
+                Component.literal("Already in Cartridges"),
+                Component.literal("This address matches ${found.label}. Open its cartridge?"),
+                Component.literal("Open cartridge"), Component.literal("Keep editing")
+            ))
         } catch (invalid: GeneralSecurityException) {
             error = "Check config/neuron-servers.txt"
         } catch (invalid: IllegalArgumentException) {

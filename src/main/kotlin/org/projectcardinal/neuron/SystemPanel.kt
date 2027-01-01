@@ -82,6 +82,9 @@ class SystemPanel @JvmOverloads constructor(private var page: String, private va
                 rows.add(Row("Character") { change("character") })
                 rows.add(Row("Equipment") { change("equipment") })
                 rows.add(Row("Inventory") { change("inventory") })
+                if (Studio.available(minecraft)) rows.add(Row("Development studio") {
+                    minecraft.gui.setScreen(StudioScreen(this))
+                })
                 if (progress?.trees?.isNotEmpty()==true) rows.add(Row("Skill trees") { minecraft.gui.setScreen(SkillMap(this)) })
                 if (Stage.root.has("skills")) rows.add(Row("Skills") { change("skills") })
                 stage?.panels?.forEach { panel -> rows.add(Row(panel.str("title")) { change(panel.id("id")) }) }

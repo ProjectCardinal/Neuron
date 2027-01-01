@@ -42,6 +42,8 @@ object Stage {
     var mastery: Mastery? = null
         private set
     fun disconnect() {
+        CartridgeLibrary.flush()
+        Studio.disconnect()
         installation=InstallState(0,0,false)
         StatusOverlay.reset()
         DualSense.endLink()
@@ -80,6 +82,7 @@ object Stage {
 
     fun register() {
         Atlas.register()
+        Studio.register()
         PayloadTypeRegistry.clientboundPlay().register(INSTALL,StreamCodec.of(
             { b,s -> b.writeBytes(s.bytes) }, { b -> Install(read(b,4)) }
         ))
@@ -158,6 +161,8 @@ object Stage {
             reset()
             owner = level
             data = update
+            val gateway = (mc.connection as? org.projectcardinal.neuron.mixin.ServerAccess)?.neuronServer() as? Gateway
+            if (gateway != null) CartridgeLibrary.record(gateway.entry, update.root.str("floor"))
             age = offset.coerceIn(0L,Int.MAX_VALUE.toLong()).toInt()
             lead = (-offset).coerceAtLeast(0L).toInt()
             status = "Revision " + update.revision

@@ -39,6 +39,7 @@ class Neuron : ClientModInitializer {
         ThemePreference.CLIENT.load(FabricLoader.getInstance().getConfigDir())
         ScenePlayer.register()
         Play.register()
+        ReplayScreen.register()
         PayloadTypeRegistry.clientboundConfiguration().register(Frame.TYPE, Frame.CODEC)
         PayloadTypeRegistry.serverboundConfiguration().register(Frame.TYPE, Frame.CODEC)
         PayloadTypeRegistry.serverboundConfiguration().register(ModReport.TYPE, ModReport.CODEC)

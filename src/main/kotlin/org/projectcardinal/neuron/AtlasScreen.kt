@@ -14,6 +14,13 @@ class AtlasScreen(private val parent:Screen?): Screen(Component.literal("Field a
     private val hits=mutableListOf<Hit>()
     private var chart:Chart?=null
     private var pin=-1
+    private val hidden=mutableSetOf<String>()
+    private var lens=0
+    private var stackAt=-1
+    private var stackIndex=0
+    private val ruler=mutableListOf<Int>()
+    private fun category(type:String)=if(type=="boss" || type=="spawn") "enemy" else type
+    private fun label(tile:Int)=('A'+tile%25).toString()+(1+tile/25)
     private var holding=false
     private var pulse=0
     private var pending=0
@@ -23,7 +30,9 @@ class AtlasScreen(private val parent:Screen?): Screen(Component.literal("Field a
     override fun isPauseScreen()=false
     override fun onClose() { stop(); minecraft.gui.setScreen(parent) }
     internal fun receive(value:Chart) {
-        if(value.scope!=chart?.scope || value.floor!=chart?.floor) pin=-1
+        if(value.scope!=chart?.scope || value.floor!=chart?.floor) {
+            pin=-1; stackAt=-1; ruler.clear(); lens=0
+        }
         chart=value
         noticeTicks=if(value.notice.isEmpty()) 0 else 50
         if(value.elapsed==30000 || value.notice.isNotEmpty()) holding=false
@@ -58,7 +67,7 @@ class AtlasScreen(private val parent:Screen?): Screen(Component.literal("Field a
         if(holding) { holding=false; request("stop") }
     }
     override fun mouseClicked(event:MouseButtonEvent,twice:Boolean):Boolean {
-        if(!event.isLeftMouse()) { pin=-1; return true }
+        if(!event.isLeftMouse()) { pin=-1; stackAt=-1; ruler.clear(); return true }
         hits.lastOrNull { it.contains(event.x().toInt(),event.y().toInt()) }?.action?.invoke()
         return true
     }
@@ -150,7 +159,13 @@ class AtlasScreen(private val parent:Screen?): Screen(Component.literal("Field a
             .forEachIndexed { i,(kind,name) ->
                 val y=top+step*(5+i)+step/2
                 symbol(kind,x+5,y,3)
-                text(name,x+15,y-4,c.text,w-14)
+                val hit=Hit(x,y-step/2,w,step) {
+                    if(!hidden.add(kind)) hidden.remove(kind)
+                    stackAt=-1
+                }
+                hits.add(hit)
+                text(name,x+15,y-4,if(kind in hidden)c.muted else if(hit.contains(mx,my))c.accent else c.text,w-14)
+                if(kind in hidden) g.fill(x,y,x+minOf(w,font.width(name)+15),y+1,c.muted)
             }
         text("CART.  LV "+a.level,rx,top+2,c.accent)
         button("Make chart",rx,top+step,active=a.fresh,enabled=a.fresh) {request("publish")}
@@ -164,7 +179,19 @@ class AtlasScreen(private val parent:Screen?): Screen(Component.literal("Field a
             request("copy")
         }
         button(if(a.level<71)"Pins  Lv 71" else tactics.getOrNull(pin)?:"Add pin",rx,top+step*6,
-            active=pin>=0,enabled=a.level>70) {pin=if(pin==tactics.lastIndex)-1 else pin+1}
+            active=pin>=0,enabled=a.level>70) {lens=0; ruler.clear(); pin=if(pin==tactics.lastIndex)-1 else pin+1}
+        val lenses=listOf("Map","Sources","Changes","Regions","Ruler")
+        fun enabled(i:Int)=when(i) {
+            1 -> a.borrowed!=null
+            2 -> a.changes!=null
+            4 -> a.width!=null && a.depth!=null
+            else -> true
+        }
+        if(!enabled(lens)) lens=0
+        button(lenses[lens]+"  >",rx,top+step*5,active=lens!=0) {
+            do {lens=(lens+1)%lenses.size} while(!enabled(lens))
+            pin=-1; ruler.clear(); stackAt=-1
+        }
         val study=if(holding) "Study  "+(a.elapsed/1000)+"s" else if(a.level==100)"Hold 30s" else "Study  Lv 100"
         button(study,rx,top+step*7,enabled=a.level==100 && a.cells.isNotEmpty()) { holding=true; pulse=1 }
         if(holding) g.fill(rx,top+8*step-2,rx+w*a.elapsed/30000,top+8*step,c.accent)
@@ -174,7 +201,13 @@ class AtlasScreen(private val parent:Screen?): Screen(Component.literal("Field a
         for(i in 0..624) {
             val tx=left+i%25*pitch
             val ty=top+i/25*pitch
-            val ink=if(i in a.cells) c.panel else 0xff525861.toInt()
+            val ink=when {
+                i !in a.cells -> 0xff525861.toInt()
+                lens==1 && a.borrowed?.contains(i)==true -> 0xff346493.toInt()
+                lens==2 && a.changes?.contains(i)==true -> 0xff218264.toInt()
+                lens==4 && i in ruler -> c.accent
+                else -> c.panel
+            }
             g.fill(tx,ty,tx+pitch-(if(i%5==4)1 else 0),ty+pitch-(if(i/25%5==4)1 else 0),ink)
             if(i==a.at) {
                 g.fill(tx-1,ty-1,tx+pitch+1,ty+pitch+1,c.accent)
@@ -182,21 +215,50 @@ class AtlasScreen(private val parent:Screen?): Screen(Component.literal("Field a
             }
         }
         val hover=if(mx in left until right && my in top until bottom) (mx-left)/pitch+(my-top)/pitch*25 else -1
+        val shown=a.marks.filter {category(it.type) !in hidden}
+        val under=shown.filter {it.at==hover}
         if(hover>=0) {
             val hx=left+hover%25*pitch
             val hy=top+hover/25*pitch
             g.fill(hx,hy,hx+pitch,hy+pitch,0x45ffffff)
-            if(pin>=0) hits.add(Hit(hx,hy,pitch,pitch) {request("pin",at=hover)})
+            text(label(hover),rx,top+8*step+2,c.accent)
+            hits.add(Hit(hx,hy,pitch,pitch) {
+                when {
+                    pin>=0 -> request("pin",at=hover)
+                    lens==4 && hover in a.cells && ruler.size<64 -> ruler.add(hover)
+                    under.isNotEmpty() -> {
+                        stackIndex=if(stackAt==hover) (stackIndex+1)%under.size else 0
+                        stackAt=hover
+                    }
+                }
+            })
         }
-        for(mark in a.marks) symbol(mark.type,left+mark.at%25*pitch+pitch/2,top+mark.at/25*pitch+pitch/2,
+        for(mark in shown) symbol(mark.type,left+mark.at%25*pitch+pitch/2,top+mark.at/25*pitch+pitch/2,
             ((pitch-3)/2).coerceIn(1,5))
-        val details=a.marks.filter {it.at==hover}.joinToString("   /   ") {it.name+"  "+it.detail}
+        val stack=if(stackAt>=0) shown.filter {it.at==stackAt} else under
+        val selected=if(stackAt>=0) stackIndex else 0
+        val details=stack.getOrNull(selected)?.let {
+            label(it.at)+"  "+(if(stack.size>1) "${selected+1}/${stack.size} · Click to cycle   " else "")+it.name+"  "+it.detail
+        }.orEmpty()
+        val legend=when(lens) {
+            1 -> "Blue tiles come from other charts."
+            2 -> "Green tiles show new terrain or changed flags since this edition."
+            3 -> listOf("NW","NE","SW","SE").mapIndexed {i,s->s+" "+a.quadrant(i)+"%"}.joinToString("   /   ")
+            4 -> {
+                val path=if(hover in a.cells && ruler.size<64) ruler+hover else ruler
+                val blocks=path.zipWithNext().sumOf { (u,v)->a.distance(u,v) ?: 0.0 }
+                "≈ "+kotlin.math.round(blocks).toLong()+" blocks  ·  Click surveyed tiles to measure. Right-click clears."
+            }
+            else -> ""
+        }
         val hint=when {
             error.isNotEmpty()->error
             noticeTicks>0->a.notice
             holding->"Keep holding to chart safe locations."
             pin>=0->"Click a surveyed tile to toggle. Right-click to exit."
+            lens==4->legend
             details.isNotEmpty()->details
+            lens!=0->legend
             a.fresh->"Make chart shares your own discoveries. Trade the paper item."
             else->"Explore to chart new ground. Right-click a paper chart to claim."
         }

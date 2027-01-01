@@ -14,6 +14,14 @@ class AtlasTest {
         assertEquals("Flank",page.marks.single().name)
         assertEquals(50,page.edition?.required)
     }
+    @Test fun lensesOnlyOperateOnSurveyedTiles() {
+        val json=valid.replace("[42]","[42,68]").dropLast(1)+""","width":75,"depth":100,"changes":[42],"borrowed":[68]}"""
+        val page=Chart.decode(json.encodeToByteArray())
+        assertEquals(5.0,page.distance(42,68))
+        assertNull(page.distance(0,42))
+        assertEquals(1,page.quadrant(1))
+        assertThrows(IllegalArgumentException::class.java) { Chart.decode(json.replace("[68]","[69]").encodeToByteArray()) }
+    }
     @Test fun rejectsUnknownVersionsInvalidScopesAndHiddenPins() {
         for((from,to) in listOf("\"v\":1" to "\"v\":2","labyrinth" to "field","99" to "101",
             "[42]" to "[43]","[42]" to "[625]","[42]" to "[0.1]","pin" to "other","50" to "31")) {

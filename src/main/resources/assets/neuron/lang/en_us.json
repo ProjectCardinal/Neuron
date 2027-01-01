@@ -1,5 +1,6 @@
 {
   "key.neuron.system": "System / skip cinematic",
+  "key.neuron.replay": "Open local replay files",
   "key.neuron.lock": "Lock hostile target",
   "key.neuron.next": "Cycle hostile targets",
   "key.neuron.interact": "Use hologram / skip cinematic"

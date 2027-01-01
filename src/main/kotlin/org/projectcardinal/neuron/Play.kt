@@ -47,7 +47,7 @@ object Play {
             }
         }
         ClientTickEvents.END_CLIENT_TICK.register(::tick)
-        ClientLifecycleEvents.CLIENT_STOPPING.register { DualSense.close() }
+        ClientLifecycleEvents.CLIENT_STOPPING.register { CartridgeLibrary.flush(); DualSense.close() }
         ClientPlayConnectionEvents.DISCONNECT.register { _, _ ->
             Stage.disconnect()
             last = null

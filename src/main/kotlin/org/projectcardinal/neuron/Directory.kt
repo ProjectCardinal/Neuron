@@ -11,6 +11,7 @@ import java.util.*
 
 @JvmRecord
 data class Directory(val label: String, val host: String, val port: Int, val key: PublicKey?) {
+    class Duplicate(val existing: Directory) : IOException("This server is already in Cartridges.")
     fun address(): String = "$host:$port"
 
     fun pinned(): Boolean = key != null
@@ -41,7 +42,7 @@ data class Directory(val label: String, val host: String, val port: Int, val key
                 throw IOException("Use a hostname or IPv4 address and optional port.")
             }
             val address = endpoint.split(":")
-            val host = address[0].lowercase(Locale.ROOT)
+            val host = address[0].lowercase(Locale.ROOT).removeSuffix(".")
             val port = address[1].toInt()
             for (part in host.split(".")) {
                 if (part.isEmpty() || part.length > 63 || part.startsWith("-") || part.endsWith("-")) {
@@ -78,9 +79,8 @@ data class Directory(val label: String, val host: String, val port: Int, val key
         fun update(file: Path, original: Directory?, replacement: Directory?) {
             val lines = ArrayList<String>()
             val entries = read(file, lines)
-            if (replacement != null && entries.any { it != original && it.address() == replacement.address() }) {
-                throw IOException("This server is already in Cartridges.")
-            }
+            if (replacement != null) entries.find { it != original && it.address() == replacement.address() }
+                ?.let { throw Duplicate(it) }
             var row = lines.size
             if (original != null) {
                 var index = entries.indexOf(original)
