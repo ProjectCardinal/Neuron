@@ -49,6 +49,52 @@ internal class ReplayScreen private constructor() : Screen(Component.literal("Lo
         }
     }
 
+    var lighting=0
+    private var previewNote=""
+    private val badges=mutableMapOf<Int,net.minecraft.client.gui.screens.FaviconTexture>()
+    override fun removed() {
+        badges.values.forEach { it.close() }
+        badges.clear()
+    }
+    private fun swap() {
+        val scene=projection ?: return
+        val player=selected
+        if(busy) return
+        // Optional local badge or held-model definition. Never trigger a server pack reload.
+        load({
+            val bytes=runCatching {
+                val path=directory.resolve("preview-p${player+1}.png")
+                require(Files.isRegularFile(path,NOFOLLOW_LINKS) && Files.size(path) in 24..65536)
+                Files.newInputStream(path,NOFOLLOW_LINKS).use { it.readNBytes(65537) }.also {
+                    val header=java.nio.ByteBuffer.wrap(it)
+                    require(it.size<=65536 && header.getLong(0)==-8552249625308161526L &&
+                        header.getInt(16)==64 && header.getInt(20)==64)
+                }
+            }.getOrNull()
+            bytes to runCatching {
+                val path=directory.resolve("preview-p${player+1}.model")
+                require(Files.isRegularFile(path,NOFOLLOW_LINKS) && Files.size(path)<=256)
+                readObject(Files.newInputStream(path,NOFOLLOW_LINKS).use { it.readNBytes(257) },256).id("model")
+            }.getOrNull()
+        }) { (bytes,key) ->
+            if(projection!==scene) return@load
+            previewNote="Missing definition or badge"
+            if(bytes!=null) {
+                runCatching {
+                    val image=com.mojang.blaze3d.platform.NativeImage.read(bytes)
+                    val texture=badges.getOrPut(player) {
+                        net.minecraft.client.gui.screens.FaviconTexture.forServer(minecraft.textureManager,"neuron-local-replay-$player")
+                    }
+                    texture.upload(image)
+                    previewNote="P${player+1} badge"
+                }.onFailure { previewNote="Invalid 64 x 64 badge" }
+            }
+            if(key!=null && Wardrobe.model(key)!=null) {
+                scene.localModels[player]=key
+                previewNote="P${player+1}  $key"
+            }
+        }
+    }
     private var projection: ReplayProjection? = null
     private var files = listOf<Path>()
     private var fileIndex = 0
@@ -118,6 +164,9 @@ internal class ReplayScreen private constructor() : Screen(Component.literal("Lo
         load({ ReplayTrack.open(file) }) { tape ->
             projection = ReplayProjection(requireNotNull(minecraft.level),tape,ReplayProjection.anchor(minecraft))
             offset = 0.0
+            badges.values.forEach { it.close() }
+            badges.clear()
+            previewNote=""
             selected = 0
             message = ""
         }
@@ -219,6 +268,8 @@ internal class ReplayScreen private constructor() : Screen(Component.literal("Lo
     }
     override fun keyPressed(event: KeyEvent): Boolean {
         if (projection != null) when (event.key()) {
+            InputConstants.KEY_T -> { if (!event.repeat()) swap(); return true }
+            InputConstants.KEY_L -> { if (!event.repeat()) lighting=(lighting+1)%4; return true }
             InputConstants.KEY_SPACE -> { if (!event.repeat()) play(); return true }
             InputConstants.KEY_LEFT -> { seek(position().toInt()-1.0); return true }
             InputConstants.KEY_RIGHT -> { seek(position().toInt()+1.0); return true }
@@ -246,8 +297,16 @@ internal class ReplayScreen private constructor() : Screen(Component.literal("Lo
             if (files.isNotEmpty()) line("${fileIndex+1}/${files.size}   ${files[fileIndex].fileName}",y-25)
             line(message.ifEmpty { "Face a clear area on level ground." },y-9)
         } else {
+            line("T   Reload preview    $previewNote",height-111)
+            line("L   Lighting    "+listOf("World","Noon","Dusk","Storm")[lighting],height-99,gold)
             val t = position().toInt()
             val tape = scene.tape
+            for ((i,badge) in badges) if(i in tape.players.indices) {
+                val point=minecraft.gameRenderer.projectPointToScreen(scene.head(i,t))
+                if(point.x in -.98.. .98 && point.y in -.98.. .98)
+                    g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED,badge.textureLocation(),
+                        ((point.x+1)*width/2).toInt()-10,((1-point.y)*height/2).toInt()-10,0f,0f,20,20,20,20)
+            }
             val f = tape.players[selected][t]
             val title = if (tape.synthetic) "Simulation" else "Replay"
             g.fill(center-152,height-82,center+152,height-25,ink)

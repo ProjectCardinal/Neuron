@@ -4,6 +4,20 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "ServerAccess",
+    "DownloadMixin",
+    "SoundMixin",
+    "MonoListenerMixin",
+    "MonoChannelMixin",
+    "MonoBufferMixin",
+    "DisplayAccess",
+    "ChannelAccess",
+    "MixerAccess",
+    "ParticleAccess",
+    "ShadowMixin",
+    "ModelLayers",
+    "LayerQuads",
+    "LocalProjectionMixin",
+    "ProjectionMixin",
     "MenuMixin",
     "SodiumMenuMixin",
     "QuickPlayMixin",
@@ -23,7 +37,12 @@
     "SkyMixin",
     "FogMixin",
     "WeatherMixin",
-    "LoadingMixin"
+    "PointerMixin",
+    "LoadingMixin",
+    "DropGuardMixin",
+    "CreativeDropGuardMixin",
+    "CastGripMixin",
+    "WorldGripMixin"
   ],
   "injectors": {
     "defaultRequire": 1

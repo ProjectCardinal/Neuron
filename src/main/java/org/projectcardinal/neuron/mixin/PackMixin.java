@@ -20,6 +20,8 @@ abstract class PackMixin {
             access.neuronConnection().disconnect(Component.literal("Unverified server or invalid resource pack offer."));
         } else {
             ConnectionState.INSTANCE.offer(offer.id(), offer.hash());
+            org.projectcardinal.neuron.PackTransfer.INSTANCE.allow(offer.id().toString(), offer.hash(), offer.url());
+            org.projectcardinal.neuron.CartridgeProfile.INSTANCE.offer(server.getEntry().address(), offer.hash());
         }
     }
 

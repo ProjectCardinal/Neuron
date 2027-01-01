@@ -158,13 +158,15 @@ class ServersScreen : DeckScreen("CARTRIDGES") {
         if (header.getInt(16)!=64 || header.getInt(20)!=64) return
         try {
             val texture = FaviconTexture.forServer(minecraft.textureManager,server.ip)
+            if (cover != null) { cover?.close(); cover=null }
             texture.upload(NativeImage.read(bytes))
-            cover?.close()
             cover = texture
         } catch (_: IOException) {
             // The pixel PCO label remains available for malformed or missing icons.
         }
     }
+
+    internal fun releaseCover() { cover?.close(); cover=null }
 
     private fun resetProbe() {
         cover?.close()
@@ -182,6 +184,11 @@ class ServersScreen : DeckScreen("CARTRIDGES") {
 
     override fun tick() {
         if (entries.isEmpty() || !minecraft.allowsMultiplayer()) return
+        if (probeTicks==0) {
+            val cached=CartridgeProfile.read(current().address())
+            announcement=cached.news()
+            cached.icon()?.let { bytes -> artwork(ServerData(current().label,current().address(),ServerData.Type.OTHER).apply { setIconBytes(bytes) }) }
+        }
         probe?.tick()
         // Only query the selected address after the carousel has settled.
         if (++probeTicks == 7) {
@@ -199,6 +206,8 @@ class ServersScreen : DeckScreen("CARTRIDGES") {
                             if (probe === request) {
                                 status = NetworkStatus.advertised(entry,data.version.string,data.protocol == SharedConstants.getProtocolVersion())
                                 announcement = data.motd?.string?.lineSequence()?.firstOrNull()?.take(90).orEmpty()
+                                CartridgeProfile.remember(entry.address(),announcement,data.iconBytes)
+                                announcement=CartridgeProfile.read(entry.address()).news()
                                 artwork(data)
                             }
                         }) },

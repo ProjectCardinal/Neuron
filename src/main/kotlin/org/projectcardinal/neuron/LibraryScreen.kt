@@ -43,6 +43,7 @@ internal class LibraryScreen(
         tagField = field("Local tags",left,height-62,tags) { tags = it; notice = "" }
         tagField.setEditable(library != null)
         button("Back",left,height-32,70,false,::onClose)
+        button("Details",left+74,height-32,74,false) { minecraft.gui.setScreen(ProfileScreen(this,current)) }
         button("Save tags",left+193,height-32,83,true) {
             val notes = library ?: return@button
             try {
@@ -95,7 +96,7 @@ internal class LibraryScreen(
         g.text(font,total,left+276-font.width(total),36,c.muted,false)
         if (results.isEmpty()) g.text(font,"No matching cartridges",left,79,c.muted,false)
         g.text(font,"Local tags for  ${current.label}",left,height-74,c.text,false)
-        g.text(font,notice,left+82,height-26,c.accent,false)
+        g.text(font,notice,left+149,height-26,c.accent,false)
         super.extractRenderState(g)
     }
 }

@@ -35,6 +35,160 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
     private val rowEnd get() = 33+rowHeight*visible
     private var firstRow = 0
     private var selected = ""
+    private var book: SkillNotebook? = null
+    private fun notebook(t: Tree): SkillNotebook {
+        return book?.takeIf { it.tree === t } ?: SkillNotebook(t,general?.points ?: 0).also { book = it }
+    }
+
+    private fun jumpTo(t: Tree, id: String) {
+        select(id)
+        val v=view(t,zoom)
+        val anchor=v.anchor(t.byId.getValue(id))
+        panX=-anchor.x
+        panY=-anchor.y
+        clamp(v)
+    }
+
+    internal fun follow(forward: Boolean) {
+        val t=tree ?: return
+        val links=if (forward) t.children[selected].orEmpty() else t.byId[selected]?.requires.orEmpty()
+        if (links.size==1) jumpTo(t,links.single())
+        if (links.size>1) minecraft.gui.setScreen(Fork(t,links))
+    }
+
+    private inner class Fork(private val graph: Tree, private val links: List<String>) : DeckScreen("Linked nodes") {
+        private var page=0
+        override fun init() {
+            val limit=((height-86)/23).coerceAtLeast(1)
+            links.drop(page*limit).take(limit).forEachIndexed { i,id ->
+                val node=graph.byId.getValue(id)
+                val row=button(font.plainSubstrByWidth(node.name,208),width/2-110,40+23*i,220,false) {
+                    if (tree===graph) jumpTo(graph,id)
+                    onClose()
+                }
+                if (i==0) setInitialFocus(row)
+            }
+            button("<",width/2-110,height-33,45,false) { page--; rebuildWidgets() }.active=page>0
+            button("Back",width/2-60,height-33,120,false,this::onClose)
+            button(">",width/2+65,height-33,45,false) { page++; rebuildWidgets() }.active=(page+1)*limit<links.size
+        }
+        override fun isPauseScreen()=false
+        override fun onClose() { minecraft.gui.setScreen(this@SkillMap) }
+    }
+
+    private inner class Inspect(private val graph: Tree, private val n: Node) : DeckScreen("Skill notebook") {
+        private val plan=notebook(graph)
+        private var note=""
+        private var previewAngle=0f
+        private val gear=mutableMapOf<String,MutableList<String>>()
+        private fun readGear() {
+            val p=minecraft.player ?: return
+            gear.clear()
+            val ids=mapOf("attack_damage" to "strength","movement_speed" to "agility","max_health" to "vitality",
+                "attack_speed" to "dexterity","armor" to "defence","knockback_resistance" to "stability")
+            for(slot in net.minecraft.world.entity.EquipmentSlot.entries) {
+                val item=p.getItemBySlot(slot)
+                if(item.isEmpty) continue
+                item.forEachModifier(slot) { attribute,modifier ->
+                    val key=BuiltInRegistries.ATTRIBUTE.getKey(attribute.value())?.path
+                    ids[key]?.let { track ->
+                        val op=modifier.operation().name.lowercase().replace('_',' ')
+                        gear.getOrPut(track) { mutableListOf() }.add(item.hoverName.string.take(40)+"   "+modifier.amount()+" "+op)
+                    }
+                }
+            }
+        }
+        override fun mouseDragged(event: MouseButtonEvent,dx: Double,dy: Double):Boolean {
+            if(event.isLeftMouse() && event.x()<width/2-70) {
+                previewAngle=(previewAngle+dx.toFloat()*.02f*PlayOptions.previewGain/100)%(2*PI).toFloat()
+                return true
+            }
+            return super.mouseDragged(event,dx,dy)
+        }
+        private var offset=0
+        override fun isPauseScreen()=false
+        override fun onClose() { minecraft.gui.setScreen(this@SkillMap) }
+        override fun tick() {
+            if (minecraft.player==null) minecraft.gui.setScreen(null)
+            else if (tree!==graph) onClose()
+        }
+        override fun init() {
+            readGear()
+            val x=width/2-147
+            button(if (plan.pinned==n.id) "Unpin A" else "Pin as A",x,height-56,68,false) {
+                plan.pinned=if(plan.pinned==n.id) null else n.id
+                rebuildWidgets()
+            }.active=!n.unique
+            button("Plan path",x+72,height-56,74,false) {
+                note=if(plan.plan(n.id)) "Preview only. No points spent." else "Already covered or over budget"
+            }.active=overview && !n.unlocked
+            button("Undo",x+150,height-56,65,false) {
+                plan.planned.lastOrNull()?.let { plan.planned.remove(it) }
+                note=""
+            }
+            button("Back",x+219,height-56,75,true,this::onClose)
+        }
+        override fun mouseScrolled(x:Double,y:Double,horizontal:Double,vertical:Double):Boolean {
+            offset=(offset-vertical.sign.toInt()).coerceAtLeast(0)
+            return true
+        }
+        override fun keyPressed(event: KeyEvent):Boolean {
+            when(event.input()) {
+                InputConstants.KEY_DOWN -> offset++
+                InputConstants.KEY_UP -> offset=max(0,offset-1)
+                else -> return super.keyPressed(event)
+            }
+            return true
+        }
+        override fun extractBackground(g:GuiGraphicsExtractor) {
+            super.extractBackground(g)
+            val c=palette()
+            val x=width/2-147
+            g.pose().pushMatrix().translate(x+34f,76f).rotate(previewAngle)
+            glyph(g,n,n.icon,0.0,0.0,52.0)
+            g.pose().popMatrix()
+            g.text(font,"Drag to turn",x+3,116,c.muted,false)
+            val lines=mutableListOf<String>()
+            fun line(s:String) {
+                var rest=s
+                while(rest.isNotBlank()) {
+                    val cut=font.plainSubstrByWidth(rest,214).length.coerceAtLeast(1)
+                    lines+=rest.take(cut)
+                    rest=rest.drop(cut).trimStart()
+                }
+            }
+            line(n.name)
+            if (!n.unique) {
+                line("Additional nodes  "+plan.cost(n.id).size)
+                plan.pinned?.let { line("A   "+graph.byId.getValue(it).name); line(plan.compare(n.id)) }
+            }
+            if (overview) line("Preview   "+plan.remaining+" pt left")
+            line(n.description)
+            n.style.effects.forEach(::line)
+            general?.tracks?.filter { track ->
+                track.id==n.icon || n.id=="origin" || (n.description+" "+n.style.effects.joinToString()).contains(track.name,true)
+            }?.forEach { track ->
+                val learned=track.slots.withIndex().filter { it.value.owned }
+                line(track.name+"   "+learned.size+" learned")
+                line(track.bonus)
+                learned.forEach { (i,slot) ->
+                    line("  #"+(i+1)+"   "+slot.style.effects.ifEmpty { listOf(track.bonus) }.joinToString())
+                }
+                val disclosed=general?.gear?.get(track.id) ?: gear[track.id].orEmpty()
+                disclosed.forEach { line("Gear   "+it) }
+            }
+            if (plan.planned.isNotEmpty()) line("Planned   "+plan.planned.joinToString { graph.byId.getValue(it).name })
+            val rows=((height-111)/11).coerceAtLeast(1)
+            offset=min(offset,max(0,lines.size-rows))
+            lines.drop(offset).take(rows).forEachIndexed { i,s -> g.text(font,s,x+77,37+11*i,if (i+offset==0)c.accent else c.text,false) }
+            g.centeredText(font,note.ifEmpty { if(lines.size>rows) "Scroll / arrows for more" else "Local preview only" },width/2,height-69,c.muted)
+        }
+    }
+    private fun inspect() {
+        val t=tree ?: return
+        val node=t.byId[selected] ?: return
+        minecraft.gui.setScreen(Inspect(t,node))
+    }
     private var infoScroll = 0
     private var maxScroll = 0
     private var zoom = 1.0
@@ -62,6 +216,7 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
     private val canSpend get() = pending<0 && pick?.let { general?.canBuy(it.track.id,it.number) } == true
 
     override fun init() {
+        button("Inspect",width-80,6,72,false,this::inspect)
         stamp = tabs.map { it.id }
         if (branch !in stamp) branch=stamp.firstOrNull().orEmpty()
         if (selected !in tree?.byId.orEmpty()) selected=defaultNode()
@@ -210,8 +365,17 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
     override fun mouseClicked(event: MouseButtonEvent, twice: Boolean): Boolean {
         val x=event.x()
         val y=event.y()
+        if (event.isLeftMouse() && x>=split && y>rowEnd && y<bottom) { inspect(); return true }
         if (event.isLeftMouse()) side(x,y)?.let { choose(it.id); return true }
         if (!inside(x,y)) return super.mouseClicked(event,twice)
+        if (event.isRightMouse()) {
+            tree?.let {
+                val v=view(it,zoom)
+                hit(spots(it,v,panX,panY),v.radius,x,y)?.let { s -> select(s.node.id) }
+            }
+            inspect()
+            return true
+        }
         if (event.isLeftMouse() && progress()==1.0) {
             mouseMode=true
             tree?.let {
@@ -247,6 +411,7 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
     override fun keyPressed(event: KeyEvent): Boolean {
         mouseMode=false
         val code=event.input()
+        if (code==InputConstants.KEY_I) { inspect(); return true }
         if (code==InputConstants.KEY_Q || code==InputConstants.KEY_E) {
             val step=if(code==InputConstants.KEY_Q) -1 else 1
             if (stamp.isNotEmpty()) choose(stamp[Math.floorMod(stamp.indexOf(branch)+step,stamp.size)])
@@ -382,11 +547,9 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
     private fun drawGraph(g:GuiGraphicsExtractor,t:Tree,spots:List<Spot>,r:Double,focus:String) {
         val c=palette()
         val map=spots.associateBy { it.node.id }
-        val path=mutableSetOf<String>()
-        fun trace(id:String) {
-            if (path.add(id)) t.byId[id]?.requires?.forEach(::trace)
-        }
-        trace(focus)
+        val plan=if (tree===t) notebook(t) else null
+        val path=plan?.path(focus).orEmpty()
+        val tracing=path.size>1
         val main=t.id.isEmpty()
         for (b in spots) for (parent in b.node.requires) {
             val a=map.getValue(parent)
@@ -398,7 +561,7 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
                 b.node.unlocked -> c.accent
                 else -> c.muted
             }
-            route(g,a,b,ink,hot || b.node.unlocked,b.node.unlocked || hot)
+            route(g,a,b,if(tracing && !hot)c.border else ink,hot || (!tracing && b.node.unlocked),b.node.unlocked || hot)
         }
         if (!main) {
             val bonus=spots.lastOrNull { it.node.unique }
@@ -454,6 +617,10 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
                 else -> n.icon
             }
             glyph(g,n,fallback,x,y,radius*1.48)
+            if (n.id in plan?.planned.orEmpty()) {
+                g.fill(left,top+w-2,left+w,top+w,gold)
+            }
+            if (tracing && n.id !in path) g.fill(left,top,left+w,top+w,alpha(c.top,135))
             if (active && !origin) {
                 g.fill(left+2,top+w-1,left+w-2,top+w+1,hue)
             } else if (main && ready && !origin) {
@@ -591,8 +758,8 @@ class SkillMap @JvmOverloads constructor(private val parent: Screen, initial: St
         val c=palette()
         val next=general?.next ?: 0
         val mode=if(overview) (if(next==0) "General" else "Next point in $next levels") else t.name+"   "+(if(t.level>=1000) "Max" else "${t.xp}/100 XP")
-        val title=font.plainSubstrByWidth(mode,width-126)
-        g.text(font,title,width-12-font.width(title),11,c.accent,false)
+        val title=font.plainSubstrByWidth(mode,width-206)
+        g.text(font,title,width-86-font.width(title),11,c.accent,false)
         val v=view(t,zoom)
         clamp(v)
         val points=spots(t,v,panX,panY)

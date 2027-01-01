@@ -37,13 +37,18 @@ class Neuron : ClientModInitializer {
 
     override fun onInitializeClient() {
         ThemePreference.CLIENT.load(FabricLoader.getInstance().getConfigDir())
+        MixDesk.load()
+        SceneStats.register()
+        CartridgeProfile.register()
         ScenePlayer.register()
         Play.register()
         ReplayScreen.register()
+        FieldJournal.register()
         PayloadTypeRegistry.clientboundConfiguration().register(Frame.TYPE, Frame.CODEC)
         PayloadTypeRegistry.serverboundConfiguration().register(Frame.TYPE, Frame.CODEC)
         PayloadTypeRegistry.serverboundConfiguration().register(ModReport.TYPE, ModReport.CODEC)
         ClientConfigurationConnectionEvents.INIT.register { listener, client ->
+            PackTransfer.reset()
             client.execute { ScenePlayer.reset(); Stage.disconnect() }
             val server = (listener as ServerAccess).neuronServer() as? Gateway ?: return@register
             ConnectionState.last = "Authenticating"

@@ -2,6 +2,11 @@
   "key.neuron.system": "System / skip cinematic",
   "key.neuron.replay": "Open local replay files",
   "key.neuron.lock": "Lock hostile target",
+  "key.neuron.healing": "Hold for healing priority",
+  "key.neuron.freelook": "Suspend target assistance",
+  "key.neuron.clean": "Hold for clean HUD",
+  "key.neuron.precision": "Precise HUD placement",
+  "key.neuron.recenter": "Recenter controller gyro",
   "key.neuron.next": "Cycle hostile targets",
   "key.neuron.interact": "Use hologram / skip cinematic"
 }

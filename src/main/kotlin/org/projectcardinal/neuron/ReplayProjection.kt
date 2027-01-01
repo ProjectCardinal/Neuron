@@ -39,6 +39,9 @@ internal class ReplayProjection(
     }
     private val items = arrayOfNulls<String>(actors.size)
     private val swing = LivingEntity.SwingDescription(InteractionHand.MAIN_HAND,SwingAnimation.DEFAULT,6)
+    val localModels=mutableMapOf<Int,String>()
+    fun head(index:Int,time:Int):Vec3 =
+        project(location(tape.players[index][time].pos)).add(0.0,2.3,0.0)
     private var cursor = 0
     private val blocks = linkedMapOf<ReplayTrack.Position,String>()
     private var center = Vec3.ZERO
@@ -114,12 +117,14 @@ internal class ReplayProjection(
             val next = track.getOrNull(tick+1)?.takeUnless { it.cut } ?: f
             val base = project(location(f.pos).lerp(location(next.pos),partial.toDouble()))
             if (base.distanceToSqr(viewer) > 64*64) continue
-            if (items[i] != f.item) {
-                items[i] = f.item
+            val override=localModels[i]
+            val selected=override?.let { "local:$it" } ?: f.item
+            if (items[i] != selected) {
+                items[i] = selected
                 val key = Identifier.tryParse(f.item)
                 val item = key?.let { BuiltInRegistries.ITEM.getOptional(it).orElse(null) }
                 actor.setItemSlot(EquipmentSlot.MAINHAND,
-                    if (item == null || f.item == "air") ItemStack.EMPTY else ItemStack(item))
+                    override?.let(Wardrobe::model) ?: if (item == null || f.item == "air") ItemStack.EMPTY else ItemStack(item))
             }
             val turn = (next.yaw-f.yaw+5400)%3600-1800
             val yaw = angle + (f.yaw+turn*partial)/10f
@@ -140,7 +145,12 @@ internal class ReplayProjection(
             state.y = base.y
             state.z = base.z
             state.distanceToCameraSq = base.distanceToSqr(viewer)
-            state.lightCoords = dispatcher.getPackedLightCoords(actor,1f)
+            state.lightCoords = when ((mc.gui.screen() as? ReplayScreen)?.lighting) {
+                1 -> 0x00f000f0
+                2 -> 0x00600080
+                3 -> 0x00400040
+                else -> dispatcher.getPackedLightCoords(actor,1f)
+            }
             state.boundingBoxWidth = actor.bbWidth
             state.boundingBoxHeight = actor.bbHeight
             state.eyeHeight = actor.eyeHeight

@@ -25,6 +25,7 @@ class InputPanel(parent: Screen, private val target: Target) :
                 o.allowCursorChanges()
             ))
         }
+        if (target!=Target.EAR) nav(6,"Pointer tuning",Target.ARM) { minecraft.gui.setScreen(PadPanel(this,3)) }
         val pages = (settings.size + 6) / 7
         for (i in 0 until 7) {
             if (page * 7 + i >= settings.size) break

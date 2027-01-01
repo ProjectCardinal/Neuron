@@ -56,6 +56,8 @@ object ScenePlayer {
     )
 
     private val displays = mutableMapOf<Model, Display.ItemDisplay>()
+    internal val count get()=displays.size
+    @JvmStatic fun localDisplay(e:Display)=e.id<0 && (displays.containsValue(e) || Projections.contains(e))
     private var stream: SceneStream = SceneStream()
     private var fade: SceneFade = SceneFade()
     private var usingV2 = false
@@ -195,6 +197,7 @@ object ScenePlayer {
         display.setItemStack(model)
         display.setBrightnessOverride(Brightness.FULL_BRIGHT)
         display.setViewRange(2f)
+        SceneStats.shadow(display,entry.scale)
         val rotation = entry.rotation?.let { r ->
             val radians = (Math.PI / 180).toFloat()
             Quaternionf().rotationXYZ(r.x * radians, r.y * radians, r.z * radians)

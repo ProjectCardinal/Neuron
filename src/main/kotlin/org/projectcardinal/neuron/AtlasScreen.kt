@@ -5,6 +5,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.network.chat.Component
+import kotlin.math.pow
 
 /** One page of the player's field atlas. Only server replies can change visible geography. */
 class AtlasScreen(private val parent:Screen?): Screen(Component.literal("Field atlas")) {
@@ -14,6 +15,26 @@ class AtlasScreen(private val parent:Screen?): Screen(Component.literal("Field a
     private val hits=mutableListOf<Hit>()
     private var chart:Chart?=null
     private var pin=-1
+    private var facing=false
+    private var scale=1.0
+    private var focusX=12.5
+    private var focusZ=12.5
+    private var focusTile=312
+    fun gesture(dx: Double,dy: Double,zoom: Double,x: Double,y: Double) {
+        if(listOf(dx,dy,zoom,x,y).any { !it.isFinite() }) return
+        val next=(scale*1.25.pow(zoom)).coerceIn(1.0,5.0)
+        val half=12.5/next
+        fun move(center:Double,delta:Double,p:Double)=
+            (center+25*((p-.5)*(1/scale-1/next)-delta/next)).coerceIn(half,25-half)
+        focusX=move(focusX,dx,x)
+        focusZ=move(focusZ,dy,y)
+        scale=next
+    }
+    override fun mouseScrolled(x:Double,y:Double,dx:Double,dy:Double):Boolean {
+        val span=minOf((width-174)/25,(height-64)/25).coerceAtLeast(4)*25.0
+        gesture(0.0,0.0,dy,.5+(x-width/2)/span,.5+(y-height/2)/span)
+        return true
+    }
     private val hidden=mutableSetOf<String>()
     private var lens=0
     private var stackAt=-1
@@ -34,6 +55,7 @@ class AtlasScreen(private val parent:Screen?): Screen(Component.literal("Field a
             pin=-1; stackAt=-1; ruler.clear(); lens=0
         }
         chart=value
+        FieldJournal.charts[value.floor to value.scope]=value
         noticeTicks=if(value.notice.isEmpty()) 0 else 50
         if(value.elapsed==30000 || value.notice.isNotEmpty()) holding=false
         pending=0
@@ -144,10 +166,25 @@ class AtlasScreen(private val parent:Screen?): Screen(Component.literal("Field a
         }
         val coverage=a.cells.size*100/625
         text(a.scope.uppercase()+"   /   "+coverage+"%",left,top-22,c.text,span)
-        text("N",right-7,top-22,c.muted)
+        val turn=if(facing) Math.floorMod(kotlin.math.round((minecraft.player?.yRot?:0f)/90).toInt()+2,4) else 0
+        button(if(facing) listOf("N ↑","E ↑","S ↑","W ↑")[turn] else "North",rx,top-8-step,w-44,active=facing) {
+            facing=!facing
+            gesture(0.0,0.0,-20.0,.5,.5)
+        }
         val small=18
         button("<",x,top,small,enabled=a.floor>1) {request("open",a.floor-1,a.scope,0)}
         button(">",x+w-small,top,small,enabled=a.floor<100) {request("open",a.floor+1,a.scope,0)}
+        button("Index / PNG",x,top+step*4) {
+            minecraft.gui.setScreen(SurveyScreen(this,a,focusTile) { floor,scope,at ->
+                request("open",floor,scope,0)
+                focusTile=at
+                val rotated=SurveyMath.rotate(at,turn)
+                scale=3.0
+                focusX=rotated%25+.5
+                focusZ=rotated/25+.5
+                gesture(0.0,0.0,0.0,.5,.5)
+            })
+        }
         val number="F"+a.floor
         text(number,x+(w-font.width(number))/2,top+(step-9)/2)
         scopes.forEachIndexed { i,s ->
@@ -198,9 +235,16 @@ class AtlasScreen(private val parent:Screen?): Screen(Component.literal("Field a
         button("Locate me",rx,top+step*9) {request("open",null,null,0)}
         g.fill(left-2,top-2,right+2,bottom+2,c.border)
         g.fill(left,top,right,bottom,c.bottom)
+        val cell=kotlin.math.ceil(pitch*scale).toInt()
+        val originX=left+span/2-(focusX*cell).toInt()
+        val originY=top+span/2-(focusZ*cell).toInt()
+        fun tx(i:Int)=originX+SurveyMath.rotate(i,turn)%25*cell
+        fun ty(i:Int)=originY+SurveyMath.rotate(i,turn)/25*cell
+        g.enableScissor(left,top,right,bottom)
         for(i in 0..624) {
-            val tx=left+i%25*pitch
-            val ty=top+i/25*pitch
+            val tx=tx(i)
+            val ty=ty(i)
+            if(tx+cell<left || ty+cell<top || tx>=right || ty>=bottom) continue
             val ink=when {
                 i !in a.cells -> 0xff525861.toInt()
                 lens==1 && a.borrowed?.contains(i)==true -> 0xff346493.toInt()
@@ -208,21 +252,23 @@ class AtlasScreen(private val parent:Screen?): Screen(Component.literal("Field a
                 lens==4 && i in ruler -> c.accent
                 else -> c.panel
             }
-            g.fill(tx,ty,tx+pitch-(if(i%5==4)1 else 0),ty+pitch-(if(i/25%5==4)1 else 0),ink)
+            val rotated=SurveyMath.rotate(i,turn)
+            g.fill(tx,ty,tx+cell-(if(rotated%5==4)1 else 0),ty+cell-(if(rotated/25%5==4)1 else 0),ink)
             if(i==a.at) {
-                g.fill(tx-1,ty-1,tx+pitch+1,ty+pitch+1,c.accent)
-                g.fill(tx+1,ty+1,tx+pitch-1,ty+pitch-1,c.bottom)
+                g.fill(tx-1,ty-1,tx+cell+1,ty+cell+1,c.accent)
+                g.fill(tx+1,ty+1,tx+cell-1,ty+cell-1,c.bottom)
             }
         }
-        val hover=if(mx in left until right && my in top until bottom) (mx-left)/pitch+(my-top)/pitch*25 else -1
+        val hover=if(mx in left until right && my in top until bottom && mx in originX until originX+25*cell &&
+            my in originY until originY+25*cell) SurveyMath.rotate((mx-originX)/cell+(my-originY)/cell*25,-turn) else -1
         val shown=a.marks.filter {category(it.type) !in hidden}
         val under=shown.filter {it.at==hover}
         if(hover>=0) {
-            val hx=left+hover%25*pitch
-            val hy=top+hover/25*pitch
-            g.fill(hx,hy,hx+pitch,hy+pitch,0x45ffffff)
-            text(label(hover),rx,top+8*step+2,c.accent)
-            hits.add(Hit(hx,hy,pitch,pitch) {
+            val hx=tx(hover)
+            val hy=ty(hover)
+            g.fill(hx,hy,hx+cell,hy+cell,0x45ffffff)
+            hits.add(Hit(hx,hy,cell,cell) {
+                focusTile=hover
                 when {
                     pin>=0 -> request("pin",at=hover)
                     lens==4 && hover in a.cells && ruler.size<64 -> ruler.add(hover)
@@ -233,8 +279,9 @@ class AtlasScreen(private val parent:Screen?): Screen(Component.literal("Field a
                 }
             })
         }
-        for(mark in shown) symbol(mark.type,left+mark.at%25*pitch+pitch/2,top+mark.at/25*pitch+pitch/2,
-            ((pitch-3)/2).coerceIn(1,5))
+        for(mark in shown) symbol(mark.type,tx(mark.at)+cell/2,ty(mark.at)+cell/2,((cell-3)/2).coerceIn(1,5))
+        g.disableScissor()
+        if(hover>=0) text(label(hover),rx,top+8*step+2,c.accent)
         val stack=if(stackAt>=0) shown.filter {it.at==stackAt} else under
         val selected=if(stackAt>=0) stackIndex else 0
         val details=stack.getOrNull(selected)?.let {

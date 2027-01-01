@@ -156,7 +156,15 @@ class VideoPanel(parent: Screen, initial: OptionPage?) : RigScreen(parent, "VIDE
         }
         link(widget, Target.EYE)
         widget.active = option.isEnabled()
-        widget.setTooltip(Tooltip.create(option.tooltip))
+        val impact = when {
+            title.contains("distance",true) -> "Longer range raises CPU and memory use."
+            title.contains("shadow",true) || title.contains("quality",true) -> "Higher detail increases GPU work."
+            title.contains("thread",true) -> "More workers use more CPU and memory."
+            title.contains("resolution",true) || title.contains("frame",true) -> "Higher targets demand more GPU time."
+            title.contains("cloud",true) || title.contains("particle",true) -> "More effects increase GPU work."
+            else -> ""
+        }
+        widget.setTooltip(Tooltip.create(if(impact.isEmpty()) option.tooltip else option.tooltip.copy().append("\n"+impact)))
         widget.setTooltipDelay(Duration.ofMillis(650L))
     }
 

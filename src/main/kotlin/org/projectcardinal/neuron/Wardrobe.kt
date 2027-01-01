@@ -19,9 +19,30 @@ import kotlin.math.*
 
 /** Only render-state changes. Nothing here writes equipment, aim or attack timing. */
 object Wardrobe {
+    @Volatile private var grip:CastSocket?=null
+    internal fun clearGrip() { grip=null }
+    internal fun grip(mc:Minecraft):net.minecraft.world.phys.Vec3? {
+        val p=mc.player?:return null
+        val sample=grip?:return null
+        val revision=Stage.data?.revision?:return null
+        if(!sample.valid(p.id,p.tickCount,revision,mc.options.cameraType.isFirstPerson)) return null
+        return net.minecraft.world.phys.Vec3(sample.x,sample.y,sample.z).takeIf { p.eyePosition.distanceToSqr(it)<16.0 }
+    }
+    @JvmStatic fun captureGrip(s:AvatarRenderState,pose:PoseStack,first:Boolean) {
+        val mc=Minecraft.getInstance()
+        val p=mc.player?:return
+        if(s.id!=p.id || !p.isSwinging || Stage.filming || Stage.reduced(mc) || mc.gui.screen()!=null ||
+            mc.options.cameraType.isFirstPerson!=first || !ScenePlayer.verified(mc.connection)) return
+        val data=Stage.data?:return
+        if(!data.root.has("trail")) return
+        val camera=mc.gameRenderer.mainCamera()
+        val eye=camera.position()
+        grip=CastSocket.sample(pose.last().pose(),if(first)camera.rotation() else null,p.id,p.tickCount,
+            data.revision,eye.x,eye.y,eye.z)
+    }
+
     internal fun model(key:String): ItemStack? {
-        if (Minecraft.getInstance().resourceManager.getResource(asset("items/$key.json")).isEmpty) return null
-        return ItemStack(Items.PAPER).apply { set(DataComponents.ITEM_MODEL,asset(key)) }
+        return SceneStats.model(key)?.copy()
     }
     private fun style(p:Player):String? {
         Stage.data?.avatars?.get(p.uuid)?.weapon?.let { return it }
@@ -66,6 +87,8 @@ object Wardrobe {
         }
         val look=Stage.data?.avatars?.get(p.uuid) ?: return
         if(look.tracks.isEmpty() || (!Stage.filming && Stage.data?.camera?.isNotEmpty()==true)) return
+        val interval=if(s.swingAnimation>0 || Stage.filming) 1 else SceneStats.interval(s.distanceToCameraSq)
+        val t=if(interval==1) Stage.age+s.ageInTicks%1f else (Stage.age/interval*interval).toFloat()
         for(bone in look.tracks.keys) {
             val part=when(bone) {
                 "head" -> model.head
@@ -75,7 +98,7 @@ object Wardrobe {
                 "left_leg" -> model.leftLeg
                 else -> model.rightLeg
             }
-            val a=look.sample(bone,Stage.age+s.ageInTicks%1f) ?: continue
+            val a=look.sample(bone,t) ?: continue
             part.xRot+=Math.toRadians(a[0]).toFloat()
             part.yRot+=Math.toRadians(a[1]).toFloat()
             part.zRot+=Math.toRadians(a[2]).toFloat()
@@ -86,11 +109,19 @@ object Wardrobe {
         if(s.isInvisible || s.isSpectator) return false
         val mc=Minecraft.getInstance()
         val p=mc.level?.getEntity(s.id) as? Player ?: return false
+        if(p===mc.player && p.isSwinging && s.mainHandItemState.isEmpty && Stage.root.has("trail")) {
+            pose.pushPose()
+            try {
+                model.translateToHand(s,s.mainArm,pose)
+                pose.translate(0f,.65f,0f)
+                captureGrip(s,pose,false)
+            } finally { pose.popPose() }
+        }
         val look=Stage.data?.avatars?.get(p.uuid) ?: return false
         if(!ScenePlayer.verified(mc.connection) || p.isInvisibleTo(mc.player ?: return false)) return false
         var customCape=false
         for((slot,key) in look.slots) {
-            val stack=Wardrobe.model(key) ?: continue
+            val stack=SceneStats.model(key) ?: continue
             val render=ItemStackRenderState()
             mc.itemModelResolver.updateForLiving(render,stack,ItemDisplayContext.FIXED,p)
             if(render.isEmpty) continue
@@ -106,15 +137,16 @@ object Wardrobe {
                 when(slot) {
                     "head" -> pose.translate(0f,-.5f,0f)
                     "back" -> {
-                        customCape=true
+                        customCape=!look.backAccessory
                         pose.translate(0f,0f,.19f)
                         val flap=if(Stage.reduced(mc)) 0f else (s.capeFlap*.5f+s.capeLean).coerceIn(-3f,50f)
-                        pose.mulPose(org.joml.Matrix4f().rotate(Axis.XP.rotationDegrees(9f+flap)))
+                        if(customCape) pose.mulPose(org.joml.Matrix4f().rotate(Axis.XP.rotationDegrees(9f+flap+SceneStats.wind.toFloat()*5f)))
                     }
                     "chest" -> pose.translate(0f,.31f,-.18f)
                     "waist" -> pose.translate(0f,.67f,0f)
                     else -> pose.translate(0f,.52f,0f)
                 }
+                look.anchors[slot]?.let { pose.translate(it[0].toFloat(),-it[1].toFloat(),it[2].toFloat()) }
                 pose.scale(1f,-1f,-1f)
                 render.submit(pose,nodes,light,OverlayTexture.NO_OVERLAY,s.outlineColor)
             } finally { pose.popPose() }

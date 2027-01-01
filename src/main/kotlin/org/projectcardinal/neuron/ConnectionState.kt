@@ -41,7 +41,8 @@ object ConnectionState {
         val c = theme()
         val x = g.guiWidth()/2
         val y = g.guiHeight()/2 - 60
-        val caption = if (loading) "Loading world" else last
+        val caption = if (PackTransfer.busy) PackTransfer.received.div(1024).toString()+" KiB   P "+(if(PackTransfer.paused) "Resume" else "Pause")
+            else if (loading) "Loading world" else last
         DeckScreen.surface(g,x-86,y,172,31,c.top)
         DeckScreen.mark(g,x-78,y+7,c.accent)
         g.text(client.font,client.font.plainSubstrByWidth(caption,139),x-61,y+7,c.text,false)

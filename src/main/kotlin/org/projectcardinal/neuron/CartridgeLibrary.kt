@@ -100,6 +100,7 @@ internal class CartridgeLibrary(private val file: Path) {
         }
 
         fun forget(entry: Directory) {
+            CartridgeProfile.forget(entry.address())
             try { open().save(entry,CartridgeNotes()) }
             catch (_: IOException) { LogUtils.getLogger().warn("Could not clear cartridge notes. Check config/neuron-library.tsv") }
         }
