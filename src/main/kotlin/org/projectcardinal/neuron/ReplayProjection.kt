@@ -32,7 +32,10 @@ internal class ReplayProjection(
     private val anchor: Vec3
 ) {
     private val actors = tape.players.indices.map { i ->
-        RemotePlayer(level,GameProfile(UUID.nameUUIDFromBytes("Neuron replay $i".toByteArray()),"Replay_P${i+1}"))
+        RemotePlayer(level,GameProfile(UUID.nameUUIDFromBytes("Neuron replay $i".toByteArray()),"Replay_P${i+1}")).apply {
+            // 26.4 requires an initialized ID even for item model selection in a render-only actor.
+            setId(-26000-i)
+        }
     }
     private val items = arrayOfNulls<String>(actors.size)
     private val swing = LivingEntity.SwingDescription(InteractionHand.MAIN_HAND,SwingAnimation.DEFAULT,6)
@@ -131,7 +134,7 @@ internal class ReplayProjection(
             // dispatcher and player-list context which are unavailable to a local projection.
             val state = AvatarRenderState()
             state.entityType = EntityTypes.PLAYER
-            state.id = -26000-i
+            state.id = actor.id
             state.skin = actor.skin
             state.x = base.x
             state.y = base.y
