@@ -262,7 +262,7 @@ internal class ReplayScreen private constructor() : Screen(Component.literal("Lo
                 val e = tape.events.getOrNull(latest-i) ?: break
                 if (t-e.tick > 60) break
                 val target = e.target?.let { " → P${it+1}" }.orEmpty()
-                val label = "T ${e.tick}   P${e.actor}  ${e.kind.replace('_',' ')}$target  ${e.detail}"
+                val label = "T ${e.tick}   P${e.actor+1}  ${e.kind.replace('_',' ')}$target  ${e.detail}"
                 val text = font.plainSubstrByWidth(label,width/2-8)
                 val left = width-font.width(text)-6
                 g.fill(left-3,4+i*12,width-3,16+i*12,ink)
