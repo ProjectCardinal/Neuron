@@ -1,0 +1,18 @@
+{
+  "targets": { "mono": {} },
+  "passes": [
+    {
+      "vertex_shader": "minecraft:core/screentriangle",
+      "fragment_shader": "neuron:post/black_white",
+      "inputs": [{ "sampler_name": "Scene", "target": "minecraft:main" }],
+      "output": "mono"
+    },
+    {
+      "vertex_shader": "minecraft:core/screentriangle",
+      "fragment_shader": "minecraft:post/blit",
+      "inputs": [{ "sampler_name": "In", "target": "mono" }],
+      "output": "minecraft:main",
+      "uniforms": { "BlitConfig": [{ "name": "ColorModulate", "type": "vec4", "value": [1, 1, 1, 1] }] }
+    }
+  ]
+}

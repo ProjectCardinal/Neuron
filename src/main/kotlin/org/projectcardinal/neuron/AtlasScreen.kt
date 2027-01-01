@@ -205,18 +205,18 @@ class AtlasScreen(private val parent:Screen?): Screen(Component.literal("Field a
                 if(kind in hidden) g.fill(x,y,x+minOf(w,font.width(name)+15),y+1,c.muted)
             }
         text("CART.  LV "+a.level,rx,top+2,c.accent)
-        button("Make chart",rx,top+step,active=a.fresh,enabled=a.fresh) {request("publish")}
+        button("Make chart",rx,top+step,active=a.fresh,enabled=a.fresh && FloorPolicy.current.publishing) {request("publish")}
         val e=a.edition
         text(e?.let { "#"+it.id+"  "+it.author }?:"No editions",rx,top+step*2+2,c.muted)
         val half=w/2
         button("Prev",rx,top+step*3,half-1,enabled=a.page>0) {request("open",page=a.page-1)}
         button("Next",rx+half,top+step*3,w-half,enabled=a.older) {request("open",page=a.page+1)}
         val need=e?.required?:30
-        button(if(a.level<need)"Copy  Lv "+need else "Copy chart",rx,top+step*4,enabled=e!=null && a.level>=need) {
+        button(if(a.level<need)"Copy  Lv "+need else "Copy chart",rx,top+step*4,enabled=FloorPolicy.current.publishing && e!=null && a.level>=need) {
             request("copy")
         }
         button(if(a.level<71)"Pins  Lv 71" else tactics.getOrNull(pin)?:"Add pin",rx,top+step*6,
-            active=pin>=0,enabled=a.level>70) {lens=0; ruler.clear(); pin=if(pin==tactics.lastIndex)-1 else pin+1}
+            active=pin>=0,enabled=FloorPolicy.current.publishing && a.level>70) {lens=0; ruler.clear(); pin=if(pin==tactics.lastIndex)-1 else pin+1}
         val lenses=listOf("Map","Sources","Changes","Regions","Ruler")
         fun enabled(i:Int)=when(i) {
             1 -> a.borrowed!=null

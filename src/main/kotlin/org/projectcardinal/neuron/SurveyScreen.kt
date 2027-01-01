@@ -122,7 +122,7 @@ internal class SurveyScreen(private val parent:AtlasScreen,private val chart:Cha
                 writing=false
                 if(minecraft.gui.screen()===this) rebuildWidgets()
             } }
-        }.active=!writing
+        }.active=!writing && FloorPolicy.current.publishing
     }
     override fun extractRenderState(g:GuiGraphicsExtractor) {
         g.text(font,font.plainSubstrByWidth(result.ifBlank { "Page ${page+1}   /   Export floor ${chart.floor}" },width-78),68,height-78,palette().muted,false)

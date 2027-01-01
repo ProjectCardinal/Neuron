@@ -71,6 +71,7 @@ internal class JournalScreen(private val parent:Screen):DeckScreen("Field journa
     override fun init() {
         lines.clear()
         icons.clear()
+        if(tab==3 && !FloorPolicy.current.social) tab=0
         val headings=listOf("Gear","Recipes","Trip","Party","Inbox","Looks")
         headings.forEachIndexed { i,label ->
             button(label,x+w*i/6,33,w/6-2,i==tab) {
@@ -85,7 +86,7 @@ internal class JournalScreen(private val parent:Screen):DeckScreen("Field journa
                         rebuildWidgets()
                     }
                 }
-            }
+            }.active=FloorPolicy.current.social || i !in 3..4
         }
         button("Back",x,foot,55,false,::onClose)
         val player=p ?: return

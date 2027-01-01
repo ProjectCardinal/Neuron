@@ -42,6 +42,7 @@ object Stage {
     var mastery: Mastery? = null
         private set
     fun disconnect() {
+        FloorPolicy.reset()
         Atmosphere.reset()
         CartridgeLibrary.flush()
         Studio.disconnect()
@@ -83,6 +84,7 @@ object Stage {
     }
 
     fun register() {
+        FloorPolicy.register()
         Atlas.register()
         Studio.register()
         PayloadTypeRegistry.clientboundPlay().register(INSTALL,StreamCodec.of(

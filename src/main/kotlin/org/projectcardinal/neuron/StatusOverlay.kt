@@ -223,7 +223,7 @@ internal object StatusOverlay {
             VitalState.Member(m.str("name",32),VitalState.Health(m.number("hp"),max(.001,m.number("maxHp",1.0))))
         }
         val ordered=FieldJournal.healingOrder
-        val others=party.filter { !danger && !it.name.equals(p.name.string,true) }
+        val others=party.filter { FloorPolicy.current.social && !danger && !it.name.equals(p.name.string,true) }
         val members=if(ordered) others.filter { member ->
             roster.rows.firstOrNull { it.member.name==member.name }?.stale(wall)!=true
         }.sortedByDescending { it.health.max-it.health.hp } else others

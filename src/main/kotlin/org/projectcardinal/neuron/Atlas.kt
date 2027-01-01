@@ -59,7 +59,7 @@ object Atlas {
     val REQUEST=CustomPacketPayload.Type<Request>(asset("map_request"))
     val MAP=CustomPacketPayload.Type<Result>(asset("map"))
 
-    fun available()=ClientPlayNetworking.canSend(REQUEST)
+    fun available()=FloorPolicy.current.atlas && ClientPlayNetworking.canSend(REQUEST)
     fun register() {
         PayloadTypeRegistry.serverboundPlay().register(REQUEST,StreamCodec.of(
             { b,s -> b.writeBytes(s.bytes) }, { b -> Request(Stage.read(b,256)) }))
@@ -67,7 +67,7 @@ object Atlas {
             { b,s -> b.writeBytes(s.bytes) }, { b -> Result(Stage.read(b,30000)) }))
         ClientPlayNetworking.registerGlobalReceiver(MAP) { packet,ctx ->
             val mc=ctx.client()
-            if(ctx.player()!==mc.player || !ScenePlayer.verified(mc.connection)) return@registerGlobalReceiver
+            if(!FloorPolicy.current.atlas || ctx.player()!==mc.player || !ScenePlayer.verified(mc.connection)) return@registerGlobalReceiver
             val screen=mc.gui.screen() as? AtlasScreen ?: return@registerGlobalReceiver
             runCatching { Chart.decode(packet.bytes) }.onSuccess(screen::receive)
                 .onFailure { screen.error="Invalid chart" }

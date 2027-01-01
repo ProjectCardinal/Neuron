@@ -80,13 +80,17 @@ object Atmosphere {
         val primary = if (mc.player?.isUnderWater == true && e.has("underwater")) "underwater" else "shader"
         fun effect(key: String): Identifier? {
             val name = e.str(key)
+            if(name=="greyscale" || name=="black_white") return Identifier.fromNamespaceAndPath("neuron",name)
             if (name.isBlank() || !mc.resourceManager.getResource(asset("post_effect/" + name + ".json")).isPresent) return null
             return asset(name)
         }
         val strength=kotlin.math.round(8*(1-waterMix.coerceIn(0f,1f))).toInt()
         val reflection=if(MixDesk.reflections==2 && strength>0 && Projections.mirror)
             Identifier.fromNamespaceAndPath("neuron",if(strength==8) "polished" else "polished_$strength") else null
+        val finalPass=FloorPolicy.current.shader.takeUnless { it=="none" }?.let {
+            Identifier.fromNamespaceAndPath("neuron",it)
+        }
         return listOfNotNull(reflection,effect(primary) ?: current,effect("bloom"),
-            if (Stage.reduced(mc)) null else effect("distortion")).distinct()
+            if (Stage.reduced(mc)) null else effect("distortion")).distinct().filterNot { it==finalPass } + listOfNotNull(finalPass)
     }
 }

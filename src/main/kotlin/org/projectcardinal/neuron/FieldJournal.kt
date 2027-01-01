@@ -134,7 +134,15 @@ object FieldJournal {
         confirm=""
     }
     internal fun resetTrip() { previous=null; changes.clear() }
+    internal fun restrict(rules:org.projectcardinal.protocol.FloorRules) {
+        if(!rules.atlas) charts.clear()
+        if(!rules.social) {
+            roster=Roster()
+            inbox=Inbox()
+        }
+    }
     internal fun party(list:List<VitalState.Member>) {
+        if(!FloorPolicy.current.social) return
         roster.accept(list,System.currentTimeMillis())?.let {
             mc.gui.hud.setOverlayMessage(Component.literal("Party leader  /  "+it),false)
         }
@@ -224,13 +232,13 @@ object FieldJournal {
             if(p.tickCount%10==0 && verified()) capture(p)
         }
         ClientReceiveMessageEvents.CHAT.register { text,_,profile,type,_ ->
-            if(verified()) {
+            if(verified() && FloorPolicy.current.social && FloorPolicy.current.chat) {
                 val source=type.chatType().unwrapKey().orElse(null)?.identifier()?.toString()
                 inbox.add(JournalRules.channel(source),profile?.name().orEmpty(),text.string,link(text))
             }
         }
         ClientReceiveMessageEvents.GAME.register { text,overlay ->
-            if(verified() && !overlay) inbox.add("System","",text.string,link(text))
+            if(verified() && FloorPolicy.current.social && !overlay) inbox.add("System","",text.string,link(text))
         }
         ItemTooltipCallback.EVENT.register { stack,_,_,lines ->
             if(verified() && !stack.isEmpty) {
