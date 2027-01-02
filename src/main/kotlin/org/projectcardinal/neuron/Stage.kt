@@ -42,6 +42,7 @@ object Stage {
     var mastery: Mastery? = null
         private set
     fun disconnect() {
+        ArrivalOverlay.reset()
         FloorPolicy.reset()
         Atmosphere.reset()
         CartridgeLibrary.flush()
@@ -64,6 +65,7 @@ object Stage {
         private set
     private var skipped = false
     private var lastAction = -10
+    internal fun rejectedPacket() { errors++ }
     var errors = 0
         private set
     var status = "Waiting for a floor"
@@ -84,6 +86,7 @@ object Stage {
     }
 
     fun register() {
+        ArrivalOverlay.register()
         FloorPolicy.register()
         Atlas.register()
         Studio.register()
@@ -122,6 +125,7 @@ object Stage {
                 return@registerGlobalReceiver
             }
             StatusOverlay.apply(level,data)
+            data.level?.let(ArrivalOverlay::level)
             data.party?.let(FieldJournal::party)
             data.feedback?.let { DualSense.cue(it,mc) }
         }
@@ -168,6 +172,7 @@ object Stage {
             if(lostLock) TargetLock.lost("Lock disabled")
             owner = level
             data = update
+            ArrivalOverlay.notice(update.root.str("notice"))
             val gateway = (mc.connection as? org.projectcardinal.neuron.mixin.ServerAccess)?.neuronServer() as? Gateway
             if (gateway != null) CartridgeLibrary.record(gateway.entry, update.root.str("floor"))
             age = offset.coerceIn(0L,Int.MAX_VALUE.toLong()).toInt()

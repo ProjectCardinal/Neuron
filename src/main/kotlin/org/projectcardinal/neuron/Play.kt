@@ -102,6 +102,7 @@ object Play {
     private fun tick(mc: Minecraft) {
         Stage.tick(mc)
         StatusOverlay.tick()
+        ArrivalOverlay.tick(mc)
         DualSense.tick(mc)
         if (recenter.consumeClick()) DualSense.recenter()
         Combat.tick(mc)
@@ -155,7 +156,7 @@ object Play {
         }
         val compact = PlayOptions.compact
         StatusOverlay.draw(g,p)
-        if (Stage.age < 100) g.centeredText(f,f.plainSubstrByWidth(r.str("notice"),w-20),w/2,h-80,c.light)
+        if(!clean && !StatusOverlay.danger) ArrivalOverlay.draw(g,StatusOverlay.serverLevel ?: p.experienceLevel)
         if(clean && !StatusOverlay.danger) return
         Combat.draw(g,p)
         val mob = TargetLock.target
