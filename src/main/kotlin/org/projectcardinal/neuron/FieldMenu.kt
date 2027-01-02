@@ -17,7 +17,7 @@ import org.projectcardinal.neuron.PlayerRig.Target
 import kotlin.math.roundToInt
 
 /** The GUI owns mouse capture. No player angles, bindings or blur preferences are written. */
-class FieldMenu : Screen(Component.literal("Field menu")) {
+class FieldMenu(private val primer: Screen? = null) : Screen(Component.literal("Field menu")) {
     private enum class Tab(val label: String, val icon: Seal, val hint: String) {
         PROFILE("Profile",Seal.PERSON,"View your character and worn equipment."),
         BAG("Inventory",Seal.BAG,"Open your inventory and crafting slots."),
@@ -26,6 +26,8 @@ class FieldMenu : Screen(Component.literal("Field menu")) {
         SETTINGS("Settings",Seal.GEAR,"Adjust how the world looks and sounds.")
     }
 
+    private var restore: String?=null
+    private var guide="Choose a category to explore the field menu."
     private val opened = System.nanoTime()
     private var switched = opened
     private var selected: Tab? = Tab.SETTINGS
@@ -41,6 +43,7 @@ class FieldMenu : Screen(Component.literal("Field menu")) {
     fun eyeMotion() = EyeMotion.sample(seconds(opened),minecraft.options.screenEffectScale().get())
     override fun isPauseScreen() = false
     override fun tick() {
+        if (primer!=null) return
         if (minecraft.player?.isAlive != true || !ScenePlayer.verified(minecraft.connection) || Stage.filming) {
             onClose()
         } else if (mastery !== Stage.mastery || revision != (Stage.data?.revision ?: 0)) {
@@ -63,7 +66,12 @@ class FieldMenu : Screen(Component.literal("Field menu")) {
     }
 
     private fun choose(tab: Tab?) {
-        if (tab == Tab.BAG) return inventory()
+        if (tab == Tab.BAG) {
+            if (primer==null) return inventory()
+            guide=tab.hint
+            return
+        }
+        restore=null
         val old = selected
         selected = tab
         switched = System.nanoTime()
@@ -81,18 +89,27 @@ class FieldMenu : Screen(Component.literal("Field menu")) {
         mastery = Stage.mastery
         revision = (Stage.data?.revision ?: 0)
         Tab.entries.forEach { tab ->
-            tabs += addRenderableWidget(Entry(tab.label,tab.icon,tab.hint,tab) { choose(tab) })
+            tabs += addRenderableWidget(Entry(tab.label,tab.icon,tab.hint,tab,{ choose(tab) }))
         }
         val tab = selected ?: return
         val gui = minecraft.gui
-        fun item(label: String, icon: Seal, hint: String, action: () -> Unit) {
-            actions += addRenderableWidget(Entry(label,icon,hint,null,action))
+        fun item(label: String, icon: Seal, hint: String, id:String=label, action: () -> Unit) {
+            actions += addRenderableWidget(Entry(label,icon,hint,null,{
+                restore=id
+                if (primer!=null && icon!=Seal.BACK) guide=hint else action()
+            },id))
+        }
+        if (tab==Tab.SETTINGS && primer==null) {
+            FieldPalette.actions(this).filter { it.key in PlayOptions.pins }.forEach {
+                item(it.title,Seal.BOOK,"Pinned shortcut",it.key,it.open)
+            }
         }
         when (tab) {
             Tab.PROFILE -> {
                 item("Character",Seal.PERSON,"Check your health, level and current floor.") { panel("character") }
                 item("Equipment",Seal.ARMOUR,"Inspect armour and held items.") { panel("equipment") }
                 item("Items",Seal.BAG,"Inspect item counts and durability.") { panel("inventory") }
+                item("Journal",Seal.BOOK,"Inspect gear, recipes, party and inbox.") { gui.setScreen(JournalScreen(this)) }
                 item("Skin",Seal.SKIN,"Preview your skin layers and cape.") { gui.setScreen(SkinPanel(this)) }
             }
             Tab.SKILLS -> {
@@ -104,7 +121,7 @@ class FieldMenu : Screen(Component.literal("Field menu")) {
                             "claymore" -> Seal.GREAT_SWORD
                             else -> Seal.SWORD
                         }
-                        item(tree.name,icon,"Mastery level " + tree.level + ". View this skill tree.") {
+                        item(tree.name,icon,"Mastery level " + tree.level + ". View this skill tree.","skill."+tree.id) {
                             gui.setScreen(SkillMap(this,tree.id))
                         }
                     }
@@ -115,7 +132,7 @@ class FieldMenu : Screen(Component.literal("Field menu")) {
             Tab.WORLD -> {
                 if (Atlas.available()) item("Maps",Seal.WORLD,"Survey this floor and trade charts.") { gui.setScreen(AtlasScreen(this)) }
                 Stage.data?.panels?.take(if (Atlas.available()) 1 else 2)?.forEach { page ->
-                    item(page.str("title"),Seal.BOOK,"Open this floor’s server panel.") { panel(page.id("id")) }
+                    item(page.str("title"),Seal.BOOK,"Open this floor’s server panel.","panel."+page.id("id")) { panel(page.id("id")) }
                 }
                 item("System",Seal.WORLD,"Browse all server panels and actions.") { panel("system") }
                 item("Connection",Seal.LINK,"Check your link and active effects.") { panel("diagnostics") }
@@ -130,16 +147,28 @@ class FieldMenu : Screen(Component.literal("Field menu")) {
             }
             Tab.BAG -> return
         }
+        if(tab==Tab.SETTINGS && PlayOptions.pins.isNotEmpty()) {
+            // Keep every shortcut in the palette, bound the compact rail on small screens.
+            while(actions.size>5) removeWidget(actions.removeAt(actions.lastIndex-1))
+        }
         item("Back",Seal.BACK,"Return to the main menu.") { choose(null) }
+        actions.firstOrNull { it.id==restore }?.let { focused=it; pointer=false }
         val top = layout.subY(tab.ordinal,actions.size)
         actions.forEachIndexed { i, button ->
             button.y = top + i * layout.row + if (i == actions.lastIndex) 5 else 0
         }
     }
 
+    override fun onClose() { minecraft.gui.setScreen(primer) }
+    private fun palette() {
+        if(primer==null) minecraft.gui.setScreen(FieldPalette(this))
+        else guide="Search settings, maps and server actions. Pin favorites to Settings."
+    }
+
     override fun mouseMoved(x: Double, y: Double) { pointer = true }
     override fun mouseClicked(event: MouseButtonEvent, doubleClick: Boolean): Boolean {
         if (minecraft.options.keyInventory.matchesMouse(event)) { onClose(); return true }
+        if (event.y() in 3.0..21.0 && event.x() in (width/2-70.0)..(width/2+70.0)) { palette(); return true }
         pointer = true
         return super.mouseClicked(event,doubleClick)
     }
@@ -150,6 +179,7 @@ class FieldMenu : Screen(Component.literal("Field menu")) {
         }
         pointer = false
         when (event.key()) {
+            InputConstants.KEY_SLASH -> palette()
             InputConstants.KEY_LEFT -> {
                 val tab = (focused as? Entry)?.tab
                 if (tab != null && tab != Tab.BAG && tab != selected) choose(tab)
@@ -178,6 +208,9 @@ class FieldMenu : Screen(Component.literal("Field menu")) {
     }
 
     override fun extractRenderState(g: GuiGraphicsExtractor) {
+        FieldArt.panel(g,width/2-70,3,140,18,false,false)
+        g.centeredText(font,if(primer==null) "/  Search and pin" else "Practice   /   Read only",width/2,8,INK)
+        if(primer!=null) g.centeredText(font,font.plainSubstrByWidth(guide,width-16),width/2,height-16,WHITE)
         val tab = selected
         if (tab != null) {
             val entry = if (pointer) (tabs + actions).find { it.isMouseOver(g.mouseX().toDouble(),g.mouseY().toDouble()) }
@@ -205,7 +238,7 @@ class FieldMenu : Screen(Component.literal("Field menu")) {
         super.extractRenderState(g)
     }
 
-    private inner class Entry(label: String, val seal: Seal, val hint: String, val tab: Tab?, click: () -> Unit) :
+    private inner class Entry(label: String, val seal: Seal, val hint: String, val tab: Tab?, click: () -> Unit, val id:String=label) :
         Button(if (tab == null) layout.middle else layout.right, if (tab == null) 0 else layout.mainY(tab.ordinal),
             if (tab == null) layout.sub else layout.main,layout.row,Component.literal(label),{ click() },{ it.get() }) {
 

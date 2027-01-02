@@ -22,7 +22,9 @@ class SettingsScreen @JvmOverloads constructor(parent: Screen, private val more:
                     openShaders(this)
                 }, Target.EYE)
             } else nav(0, "Video", Target.EYE) { openVideo(this) }
-            nav(1, "Sound", Target.EAR) { gui.setScreen(InputPanel(this, Target.EAR)) }
+            val soundWidth=(panelWidth-4)/2
+            link(button("Sound",left,row(1),soundWidth,false){gui.setScreen(InputPanel(this,Target.EAR))},Target.EAR)
+            link(button("Effects",left+soundWidth+4,row(1),soundWidth,false){gui.setScreen(EffectsScreen(this))},Target.EAR)
             nav(2, "Mouse", Target.ARM) { gui.setScreen(InputPanel(this, Target.ARM)) }
             nav(3, "Controls", Target.HAND) { gui.setScreen(ControlsPanel(this)) }
             nav(4, "Skin", Target.CHEST) { gui.setScreen(SkinPanel(this)) }

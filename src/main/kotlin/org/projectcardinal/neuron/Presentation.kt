@@ -18,7 +18,8 @@ internal fun JsonObject.bounded(name:String, range:IntRange):Int {
     return n.asInt
 }
 internal data class PoseKey(val tick:Int,val angles:DoubleArray)
-internal data class AvatarLook(val slots:Map<String,String>,val weapon:String?,val tracks:Map<String,List<PoseKey>>) {
+internal data class AvatarLook(val slots:Map<String,String>,val weapon:String?,val tracks:Map<String,List<PoseKey>>,
+    val anchors:Map<String,DoubleArray> = emptyMap(),val backAccessory:Boolean=false) {
     fun sample(bone:String,time:Float):DoubleArray? {
         val frames = tracks[bone] ?: return null
         if(time<frames.first().tick || time>frames.last().tick) return null
@@ -51,7 +52,16 @@ internal data class AvatarLook(val slots:Map<String,String>,val weapon:String?,v
                         PoseKey(t,angles)
                     }.also { require(it.size>=2) }
                 }
-                put(uuid,AvatarLook(equip,weapon,tracks))
+                val anchors=a.getAsJsonObject("anchors") ?: JsonObject()
+                val offsets=anchors.keySet().associateWith { key ->
+                    require(key in equip)
+                    anchors.xyz(key).also { v -> require(v.all { it in -4.0..4.0 }) }
+                }
+                val accessory=a.get("backAccessory")?.let {
+                    require(it.isJsonPrimitive && it.asJsonPrimitive.isBoolean && (!it.asBoolean || "back" in equip))
+                    it.asBoolean
+                }?:false
+                put(uuid,AvatarLook(equip,weapon,tracks,offsets,accessory))
             }
         }
     }

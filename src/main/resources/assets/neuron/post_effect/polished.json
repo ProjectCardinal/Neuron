@@ -1,0 +1,22 @@
+{
+  "targets": { "mirrored": {} },
+  "passes": [
+    {
+      "vertex_shader": "minecraft:core/screentriangle",
+      "fragment_shader": "neuron:post/polished",
+      "inputs": [
+        { "sampler_name": "Scene", "target": "minecraft:main" },
+        { "sampler_name": "Depth", "target": "minecraft:main", "use_depth_buffer": true }
+      ],
+      "uniforms": { "Finish": [{ "name": "Strength", "type": "float", "value": 1.0 }] },
+      "output": "mirrored"
+    },
+    {
+      "vertex_shader": "minecraft:core/screentriangle",
+      "fragment_shader": "minecraft:post/blit",
+      "inputs": [{ "sampler_name": "In", "target": "mirrored" }],
+      "output": "minecraft:main",
+      "uniforms": { "BlitConfig": [{ "name": "ColorModulate", "type": "vec4", "value": [1, 1, 1, 1] }] }
+    }
+  ]
+}

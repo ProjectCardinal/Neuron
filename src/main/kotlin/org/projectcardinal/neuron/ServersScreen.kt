@@ -21,6 +21,9 @@ import org.projectcardinal.neuron.ThemePreference.Companion.theme
 
 class ServersScreen : DeckScreen("CARTRIDGES") {
     private var entries: List<Directory> = listOf()
+    private var library: CartridgeLibrary? = null
+    private var noteError = false
+    private var favorite: Button? = null
     private lateinit var previous: Button
     private lateinit var next: Button
     private lateinit var open: Button
@@ -41,6 +44,9 @@ class ServersScreen : DeckScreen("CARTRIDGES") {
         resetProbe()
         try {
             entries = Directory.load(FILE)
+            library = try { CartridgeLibrary.open() } catch (_: IOException) { null }
+            entries = library?.sorted(entries) ?: entries
+            noteError = library == null
             error = null
         } catch (invalid: IOException) {
             entries = listOf()
@@ -69,10 +75,22 @@ class ServersScreen : DeckScreen("CARTRIDGES") {
         val offset = Math.round(spacing() * 0.54f)
         previous = button("<", cx - offset - 10, centerY().toInt() - 10, 20, false, { move(-1) })
         next = button(">", cx + offset - 10, centerY().toInt() - 10, 20, false, { move(1) })
-        button("Back", cx - 145, y, 48, false, this::onClose)
-        button("Edit", cx - 93, y, 47, false, { edit(current()) })
-        open = button("Connect", cx - 42, y, 92, true, this::activate)
-        button("+ Add Server", cx + 54, y, 91, false, { edit(null) })
+        button("Back", cx - 145, y, 37, false, this::onClose)
+        button("Edit", cx - 105, y, 36, false) { edit(current()) }
+        button("Search", cx - 66, y, 44, false) {
+            minecraft.gui.setScreen(LibraryScreen(this,entries,library,current()))
+        }
+        open = button("Connect", cx - 19, y, 60, true, this::activate)
+        favorite = button("Pin",cx+44,y,39,false) {
+            val notes = library ?: return@button
+            val entry = current()
+            try {
+                notes.save(entry,notes[entry].copy(favorite=!notes[entry].favorite))
+                selectAddress = entry.address()
+                rebuildWidgets()
+            } catch (_: IOException) { noteError = true }
+        }.apply { active = library != null }
+        button("+ Add Server", cx + 86, y, 59, false) { edit(null) }
         updateControls()
     }
 
@@ -83,6 +101,7 @@ class ServersScreen : DeckScreen("CARTRIDGES") {
     private fun current(): Directory = entries[selected]
 
     private fun updateControls() {
+        favorite?.message = Component.literal(if (library?.get(current())?.favorite == true) "Unpin" else "Pin")
         previous.isVisible=entries.size>1
         next.isVisible=entries.size>1
         previous.active = selected > 0
@@ -139,13 +158,15 @@ class ServersScreen : DeckScreen("CARTRIDGES") {
         if (header.getInt(16)!=64 || header.getInt(20)!=64) return
         try {
             val texture = FaviconTexture.forServer(minecraft.textureManager,server.ip)
+            if (cover != null) { cover?.close(); cover=null }
             texture.upload(NativeImage.read(bytes))
-            cover?.close()
             cover = texture
         } catch (_: IOException) {
             // The pixel PCO label remains available for malformed or missing icons.
         }
     }
+
+    internal fun releaseCover() { cover?.close(); cover=null }
 
     private fun resetProbe() {
         cover?.close()
@@ -163,6 +184,11 @@ class ServersScreen : DeckScreen("CARTRIDGES") {
 
     override fun tick() {
         if (entries.isEmpty() || !minecraft.allowsMultiplayer()) return
+        if (probeTicks==0) {
+            val cached=CartridgeProfile.read(current().address())
+            announcement=cached.news()
+            cached.icon()?.let { bytes -> artwork(ServerData(current().label,current().address(),ServerData.Type.OTHER).apply { setIconBytes(bytes) }) }
+        }
         probe?.tick()
         // Only query the selected address after the carousel has settled.
         if (++probeTicks == 7) {
@@ -180,6 +206,8 @@ class ServersScreen : DeckScreen("CARTRIDGES") {
                             if (probe === request) {
                                 status = NetworkStatus.advertised(entry,data.version.string,data.protocol == SharedConstants.getProtocolVersion())
                                 announcement = data.motd?.string?.lineSequence()?.firstOrNull()?.take(90).orEmpty()
+                                CartridgeProfile.remember(entry.address(),announcement,data.iconBytes)
+                                announcement=CartridgeProfile.read(entry.address()).news()
                                 artwork(data)
                             }
                         }) },
@@ -289,10 +317,11 @@ class ServersScreen : DeckScreen("CARTRIDGES") {
                 else -> status.color
             }
             center(status.label,12,color,.85f)
-            center(current().label,height-78,c.text,1.2f)
+            center((if(library?.get(current())?.favorite==true) "* " else "")+current().label,height-78,c.text,1.2f)
             val address = current().address()
             val detail = if (announcement.isBlank()) address else "$address  /  $announcement"
-            center(detail,height-64,c.muted)
+            if (noteError) center("Check config/neuron-library.tsv",height-64,ERROR)
+            else center(detail,height-64,c.muted)
             center("Joining shares your mod list and installs server packs.",height-50,c.muted,.86f)
         }
         super.extractRenderState(g)

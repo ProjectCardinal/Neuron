@@ -46,10 +46,13 @@ class HandTint private constructor(
         private val COVERAGE = id("hands")
         private val EFFECT = id("hand_tint")
         private val targets = setOf(PostChain.MAIN_TARGET_ID,BASE,COVERAGE)
+        private val monochrome=setOf("greyscale","black_white")
         private var frame: HandTint? = null
 
         @JvmStatic fun begin(main: RenderTarget,hands: RenderTarget,pool: GraphicsResourceAllocator) {
             val mc = Minecraft.getInstance()
+            val primary=if(mc.player?.isUnderWater==true && Stage.env.has("underwater")) "underwater" else "shader"
+            if (FloorPolicy.current.shader!="none" || Stage.env.str(primary) in monochrome) return
             if (!mc.options.cameraType.isFirstPerson || Stage.filming || !ScenePlayer.verified(mc.connection)) return
             val blend = mc.shaderManager.getPostChain(EFFECT,targets) ?: return
             frame = HandTint(main,hands,pool,blend)

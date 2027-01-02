@@ -120,7 +120,7 @@ class SkinPanel(parent: Screen) : RigScreen(parent, "SKIN") {
 
     override fun mouseDragged(event: MouseButtonEvent, dx: Double, dy: Double): Boolean {
         if (!turning) return super.mouseDragged(event, dx, dy)
-        preview.turn(((dx * 360 / span)).toFloat())
+        preview.turn(((dx * 360 / span * PlayOptions.previewGain / 100)).toFloat())
         return true
     }
 

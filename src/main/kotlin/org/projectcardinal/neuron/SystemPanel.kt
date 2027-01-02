@@ -18,6 +18,10 @@ class SystemPanel @JvmOverloads constructor(private var page: String, private va
     private var version = 0
     private var yaw = PlayerRig.YAW
     private lateinit var rig: PlayerRig
+    private val reading=linkedMapOf<net.minecraft.client.gui.components.Button,String>()
+    private var hadStun=false
+    private var activeEffects=emptyList<String>()
+    private fun effectNames()=minecraft.player?.activeEffects?.map { it.effect.value().displayName.string }.orEmpty()
     private val icons = mutableListOf<Pair<Int,Int>>()
     private var details = ""
     private val models = mutableListOf<Pair<net.minecraft.world.item.ItemStack,Int>>()
@@ -68,6 +72,7 @@ class SystemPanel @JvmOverloads constructor(private var page: String, private va
         val stage = Stage.data
         progress = Stage.mastery
         version = stage?.revision ?: 0
+        reading.clear()
         icons.clear()
         models.clear()
         meters.clear()
@@ -82,12 +87,22 @@ class SystemPanel @JvmOverloads constructor(private var page: String, private va
                 rows.add(Row("Character") { change("character") })
                 rows.add(Row("Equipment") { change("equipment") })
                 rows.add(Row("Inventory") { change("inventory") })
+                if (Studio.available(minecraft)) rows.add(Row("Development studio") {
+                    minecraft.gui.setScreen(StudioScreen(this))
+                })
                 if (progress?.trees?.isNotEmpty()==true) rows.add(Row("Skill trees") { minecraft.gui.setScreen(SkillMap(this)) })
                 if (Stage.root.has("skills")) rows.add(Row("Skills") { change("skills") })
                 stage?.panels?.forEach { panel -> rows.add(Row(panel.str("title")) { change(panel.id("id")) }) }
                 rows.add(Row("Settings") { minecraft.gui.setScreen(SettingsScreen(this)) })
+                rows.add(Row("Status effects") { change("status") })
                 rows.add(Row("Link diagnostics") { change("diagnostics") })
                 rows.add(Row("Log out") { change("logout") })
+            }
+            "status" -> {
+                hadStun=StatusOverlay.stunTicks>0
+                activeEffects=effectNames()
+                activeEffects.forEach { rows.add(Row(it,false) {}) }
+                if (StatusOverlay.stunTicks>0) rows.add(Row("Stunned",false) {})
             }
             "logout" -> rows.add(Row("Confirm log out") { minecraft.disconnectWithSavingScreen() })
             "cardinal" -> serverRows.forEach { rows.add(Row(it,false) {}) }
@@ -133,7 +148,18 @@ class SystemPanel @JvmOverloads constructor(private var page: String, private va
                         "dialogue" -> if(row.has("action")) ">  "+label else label
                         else -> label
                     }
-                    rows.add(Row(text,row.has("action"),row.int("slot",-1),
+                    val gifts=row.rows("rewards",32)
+                    val preview=if(gifts.isEmpty()) "" else {
+                        val stacks=gifts.mapNotNull { gift ->
+                            val key=net.minecraft.resources.Identifier.withDefaultNamespace(gift.id("item"))
+                            net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(key).orElse(null)?.let {
+                                net.minecraft.world.item.ItemStack(it,gift.bounded("count",1..4096))
+                            }?.takeUnless { it.isEmpty }
+                        }
+                        if(stacks.size!=gifts.size) "Unknown reward  ·  "
+                        else Gear.forecast(stacks,p.inventory.nonEquipmentItems)+"  ·  "
+                    }
+                    rows.add(Row(preview+text,row.has("action"),row.int("slot",-1),
                         if(template.isNotBlank() && row.has("model")) row.key("model") else null,
                         if(template=="quest" || template=="party") row.int("percent") else null) { send(row.id("action")) })
                 }
@@ -144,10 +170,20 @@ class SystemPanel @JvmOverloads constructor(private var page: String, private va
         rows.drop(start).take(limit).forEachIndexed { i,row ->
             val y = top+i*23
             val model=row.model?.let(Wardrobe::model)
-            val offset = if (model!=null || row.slot in 0 until p.inventory.containerSize) 24 else 0
+            val offset = if (page=="status" || model!=null || row.slot in 0 until p.inventory.containerSize) 24 else 0
             if(model!=null) models.add(model to y) else if (offset>0) icons.add(row.slot to y)
             row.percent?.let { meters.add(it to y) }
-            listRow(row.label,left+offset,y,span-offset,row.click).active=row.enabled
+            val widget=listRow(row.label,left+offset,y,span-offset,row.click)
+            widget.active=row.enabled || page=="status"
+            reading[widget]=row.label
+            val id=if (page=="skills") Stage.root.rows("skills",8).getOrNull(start+i)?.id("id")
+                else stage?.panels?.find { it.id("id")==page }?.rows("rows",48)?.getOrNull(start+i)?.str("action")
+            val receipt=Stage.root.getAsJsonObject("receipt")
+            if (receipt!=null && receipt.str("action")==id && Stage.age<100) {
+                val reason=receipt.str("reason",96)
+                widget.message=net.minecraft.network.chat.Component.literal("! $reason")
+                reading[widget]=row.label+"   "+reason
+            }
         }
         val bottom = height-33
         val side = (span-8)/4
@@ -158,7 +194,7 @@ class SystemPanel @JvmOverloads constructor(private var page: String, private va
 
     override fun mouseDragged(event: MouseButtonEvent, dx: Double, dy: Double): Boolean {
         if (event.isLeftMouse() && event.x() < left) {
-            yaw = (yaw + dx.toFloat()*2) % 360
+            yaw = (yaw + dx.toFloat()*2*PlayOptions.previewGain/100) % 360
             return true
         }
         return super.mouseDragged(event,dx,dy)
@@ -173,8 +209,11 @@ class SystemPanel @JvmOverloads constructor(private var page: String, private va
         if (minecraft.player == null || !ScenePlayer.verified(minecraft.connection)) minecraft.gui.setScreen(null)
         else if ((Stage.data?.revision ?: 0) != version) {
             Play.pending = false
-            change("system")
-        } else if (progress !== Stage.mastery) {
+            if ((page=="skills" && Stage.root.has("skills")) || Stage.data?.panels?.any { it.id("id")==page }==true)
+                rebuildWidgets()
+            else change("system")
+        } else if(page=="status" && (activeEffects!=effectNames() || hadStun!=(StatusOverlay.stunTicks>0))) rebuildWidgets()
+        else if (progress !== Stage.mastery) {
             rebuildWidgets()
         }
     }
@@ -201,6 +240,34 @@ class SystemPanel @JvmOverloads constructor(private var page: String, private va
             g.itemDecorations(font,item,left+2,y+2)
             if (g.mouseX() in left..left+20 && g.mouseY() in y..y+20)
                 g.setTooltipForNextFrame(font,item,g.mouseX(),g.mouseY())
+        }
+        if(page=="status") {
+            val effects=p.activeEffects.toList()
+            reading.keys.forEachIndexed { i,b ->
+                val effect=effects.getOrNull(start+i)
+                if(effect!=null) {
+                    val id=net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.getKey(effect.effect.value())
+                    if(id!=null) {
+                        val texture=net.minecraft.resources.Identifier.fromNamespaceAndPath(id.namespace,"textures/mob_effect/"+id.path+".png")
+                        g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED,texture,left+2,b.y+1,0f,0f,18,18,18,18)
+                    }
+                } else if(StatusOverlay.stunTicks>0) {
+                    g.text(font,"!",left+7,b.y+5,0xffffdb46.toInt(),false)
+                }
+            }
+        }
+        val hovered=reading.entries.firstOrNull { it.key.isHovered } ?: reading.entries.firstOrNull { it.key.isFocused }
+        if (hovered!=null) {
+            val btn=hovered.key
+            val effect=p.activeEffects.firstOrNull { it.effect.value().displayName.string==hovered.value }
+            val label=if(page!="status") hovered.value else if(effect!=null) {
+                "Minecraft   "+hovered.value+"   "+if(effect.isInfiniteDuration)"ongoing" else "${(effect.duration+19)/20}s"
+            } else "Cardinal   Stunned   ${(StatusOverlay.stunTicks+19)/20}s"
+            if (page=="status" || font.width(label)>btn.width-23) {
+                val lines=font.split(net.minecraft.network.chat.Component.literal(label),left-26)
+                surface(g,7,43,left-14,lines.size*11+10,theme().panel)
+                lines.forEachIndexed { i,s -> g.text(font,s,13,48+11*i,theme().text,false) }
+            }
         }
         if(page!="system") g.text(font,font.plainSubstrByWidth(page.replaceFirstChar { it.uppercase() },span),left,34,theme().accent,false)
         g.centeredText(font,font.plainSubstrByWidth(details.ifBlank { p.name.string },left-10),left/2,height-36,theme().text)

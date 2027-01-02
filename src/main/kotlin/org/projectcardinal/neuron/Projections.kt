@@ -19,10 +19,13 @@ import kotlin.math.*
 
 internal object Projections {
     private val active = mutableMapOf<String, Display>()
+    var mirror=false
+        private set
     private val models = mutableMapOf<String,String>()
     var interaction: String? = null
         private set
     val count get() = active.size
+    fun contains(e:Display)=active.containsValue(e)
 
     private fun remove(world: ClientLevel, e: Display) {
         if (world.getEntity(e.id) === e) world.removeEntity(e.id, Entity.RemovalReason.DISCARDED)
@@ -31,6 +34,7 @@ internal object Projections {
     fun clear(world: ClientLevel?) {
         if (world != null) active.values.forEach { remove(world,it) }
         active.clear()
+        mirror=false
         models.clear()
         interaction = null
     }
@@ -50,6 +54,7 @@ internal object Projections {
         var id = -10000
         while (world.getEntity(id) != null) id--
         display.id = id
+        if(display is Display.ItemDisplay) SceneStats.shadow(display,o.number("scale",1.0).toFloat())
         display.snapTo(at.x,at.y,at.z)
         display.setBrightnessOverride(Brightness.FULL_BRIGHT)
         if (o.int("billboard", if (display is Display.TextDisplay) 1 else 0) == 1)
@@ -61,6 +66,7 @@ internal object Projections {
     fun tick(mc: Minecraft, stage: StageData, age: Int) {
         val player = mc.player ?: return
         val world = mc.level ?: return
+        mirror=false
         val keep = mutableSetOf<String>()
         var best = .975
         interaction = null
@@ -93,13 +99,20 @@ internal object Projections {
             }
             keep.add(id)
             display.setPos(at)
+            if(display is Display.TextDisplay && o.int("billboard",1)==0) {
+                val strength=if(player.z<at.z) .42 else 1.0
+                display.setTextOpacity((255*strength*o.number("opacity",1.0).coerceIn(.05,1.0)).toInt().toByte())
+            }
             if (display is Display.ItemDisplay) {
                 val frames = o.rows("frames",16)
                 val model = when {
+                    o.has("fallback") && (SceneStats.model(o.id("model"))==null ||
+                        o.str("material")=="mirror" && MixDesk.reflections<2) -> o.id("fallback")
                     o.has("lod") && distance > 32*32 -> o.id("lod")
                     frames.isNotEmpty() -> frames[(phase*frames.size).toInt()].id("model")
                     else -> o.id("model")
                 }
+                if(o.str("material")=="mirror" && model!=o.str("fallback")) mirror=true
                 if (models[id] != model) {
                     val stack = ItemStack(Items.PAPER)
                     stack.set(DataComponents.ITEM_MODEL,asset(model))
@@ -109,10 +122,14 @@ internal object Projections {
             }
             val scale = o.number("scale",1.0).coerceIn(.125,12.0).toFloat()
             val spin = if (reduced) 0.0 else o.number("spin").coerceIn(-360.0,360.0)*t/20
-            if (existing == null || spin != 0.0) {
-                display.setTransformation(Transformation(null,Quaternionf().rotationY(Math.toRadians(spin).toFloat()),Vector3f(scale),null))
+            val sway=o.int("cloth")==1 || o.str("material")=="grass"
+            if (existing == null || spin != 0.0 || sway) {
+                val rotation=Quaternionf().rotationY(Math.toRadians(spin).toFloat())
+                if(sway) rotation.rotateZ(SceneStats.wind.toFloat()*.09f)
+                display.setTransformation(Transformation(null,rotation,Vector3f(scale),null))
             }
-            if (!reduced && t%4==0) Soundscape.particle(o.str("particle"),at)
+            if (!reduced && t%4==0 && (!o.has("follow") || distance>9 || t%12==0))
+                Soundscape.particle(o.str("particle"),at)
             if (o.has("action") && distance <= 36 && player.hasLineOfSight(display)) {
                 val score = at.subtract(player.eyePosition).normalize().dot(player.lookAngle)
                 if (score > best) { best = score; interaction = o.id("action") }

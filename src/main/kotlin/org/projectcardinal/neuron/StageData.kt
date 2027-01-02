@@ -61,6 +61,7 @@ internal data class StageData(
                     if (e.has(field)) e.id(field)
                 for (field in listOf("fog","water","skyColor","light"))
                     if (e.has(field)) require(e.str(field).matches(Regex("#[0-9a-fA-F]{6}")))
+                if (e.has("lock")) require(e.number("lock")==0.0 || e.number("lock")==1.0)
                 for (field in listOf("fogEnd","time","volume","brightness","transition","intensity")) e.number(field)
             }
             validate(base)
@@ -80,6 +81,8 @@ internal data class StageData(
                 o.xyz("at")
                 if (o.has("end")) o.xyz("end")
                 if (o.has("model")) o.id("model") else require(o.str("text").isNotBlank())
+                for (key in listOf("fallback","material")) if(o.has(key)) o.id(key)
+                if(o.has("cloth")) o.int("cloth")
                 for (key in listOf("action","particle","sound","lod")) if (o.has(key)) o.id(key)
                 for (key in listOf("scale","spin","radius","opacity","follow","period","start","duration","bob","billboard")) o.number(key)
                 o.rows("frames",16).forEach { it.id("model") }
@@ -116,11 +119,25 @@ internal data class StageData(
                 panel.id("id"); panel.str("title")
                 panel.rows("rows",48).forEach {
                     it.str("label"); it.str("type"); it.number("slot",-1.0)
+                    it.rows("rewards",32).forEach { reward ->
+                        reward.id("item")
+                        reward.bounded("count",1..4096)
+                    }
                     if (it.has("action")) it.id("action")
                 }
             }
             root.rows("party",8).forEach { it.str("name"); it.number("hp"); it.number("maxHp",1.0) }
-            root.rows("skills",8).forEach { it.id("id"); it.str("name"); it.number("cooldown") }
+            root.rows("skills",8).forEach {
+                it.id("id"); it.str("name"); it.number("cooldown")
+                if (it.has("cooldownGroup")) it.id("cooldownGroup")
+            }
+            root.getAsJsonObject("receipt")?.let { receipt ->
+                val action=receipt.id("action")
+                require(receipt.str("reason",97).let { it.isNotBlank() && it.length<=96 })
+                require(root.rows("skills",8).any { it.id("id")==action } ||
+                    panels.any { p -> p.rows("rows",48).any { it.str("action")==action } } ||
+                    objects.any { it.str("action")==action })
+            }
             for (key in listOf("lock","combat","stamina","safe","shake")) root.number(key)
             for (key in listOf("title","floor","quest","open","notice","trail","impact")) root.str(key)
             return StageData(root,root.int("revision"), world,zones,objects,camera,panels,AvatarLook.read(root),ultimate,skippable,start)

@@ -12,7 +12,10 @@ import net.minecraft.world.phys.Vec3
 import kotlin.math.*
 
 internal object Soundscape {
+    private val volumePercent get()=CartridgeProfile.active?.volume() ?: PlayOptions.audio
+    val live get()=loops.count { !it.isStopped }
     private val loops = mutableListOf<Layer>()
+    private var previousGrip:Vec3?=null
     private val mc get() = Minecraft.getInstance()
 
     private class Layer(val name: String, val channel: SoundSource, var gain: Float) :
@@ -25,13 +28,15 @@ internal object Soundscape {
         }
 
         override fun tick() {
-            val target = gain * PlayOptions.audio / 100f
+            val target = gain * volumePercent / 100f
             volume += (target-volume).coerceIn(-.035f,.035f)
             if (gain == 0f && volume <= .001f) stop()
         }
     }
 
     fun clear() {
+        previousGrip=null
+        Wardrobe.clearGrip()
         loops.forEach { mc.soundManager.stop(it) }
         loops.clear()
     }
@@ -56,9 +61,9 @@ internal object Soundscape {
     }
 
     fun cue(name: String, at: Vec3? = null) {
-        if (name.isBlank() || PlayOptions.audio == 0) return
+        if (name.isBlank() || volumePercent == 0) return
         val sound = SoundEvent.createVariableRangeEvent(asset(name))
-        val gain = PlayOptions.audio / 100f
+        val gain = volumePercent / 100f
         mc.soundManager.play(if (at == null) SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(sound),1f,gain)
             else SimpleSoundInstance(sound,SoundSource.AMBIENT,gain,1f,RandomSource.create(),at.x,at.y,at.z))
     }
@@ -76,7 +81,11 @@ internal object Soundscape {
             "rain" -> ParticleTypes.RAIN
             else -> return
         }
-        mc.level?.addParticle(particle,at.x,at.y,at.z,0.0,if (name == "rain") -.7 else .03,0.0)
+        val p=mc.player ?: return
+        if(name=="rain" && (SceneStats.covered || !p.level().canSeeSky(net.minecraft.core.BlockPos.containing(at)))) return
+        if(p.random.nextDouble()>SceneStats.density(p.distanceToSqr(at))) return
+        val drift=if(name=="petal" || name=="snow" || name=="ash") SceneStats.wind*.05 else 0.0
+        mc.level?.addParticle(particle,at.x,at.y,at.z,drift,if (name == "rain") -.7 else .03,0.0)
     }
 
     fun tick(mc: Minecraft, age: Int) {
@@ -91,10 +100,14 @@ internal object Soundscape {
             particle(area.str("particles"),origin)
             if (weather == "snow" || weather == "rain") particle(weather,origin)
         }
-        if (p.isSwinging && Stage.root.has("trail")) {
-            val a = Math.toRadians(p.yRot.toDouble()) + (p.getSwingAnimation(1f)-.5)*1.6
-            for (i in 1..6) particle(Stage.root.str("trail"),p.eyePosition.add(-sin(a)*i*.3,-.25,cos(a)*i*.3))
+        val grip=if(p.isSwinging && !Stage.filming && mc.gui.screen()==null && Stage.root.has("trail")) Wardrobe.grip(mc) else null
+        if(grip!=null) {
+            val last=previousGrip?.takeIf { it.distanceToSqr(grip)<4 }?:grip
+            val n=ceil(last.distanceTo(grip)*12).toInt().coerceIn(1,6)
+            val name=Stage.root.str("trail")
+            for(i in 1..n) particle(name,last.lerp(grip,i.toDouble()/n))
         }
+        previousGrip=grip
         val target = TargetLock.target ?: p.lastHurtMob
         if (target != null && target.hurtTime == 9 && p.distanceToSqr(target) < 100 && p.hasLineOfSight(target))
             repeat(8) { particle(Stage.root.str("impact"),target.eyePosition.add(random.nextDouble()-.5,-.3,random.nextDouble()-.5)) }

@@ -19,6 +19,8 @@ class ControlsPanel(private val parent: Screen) : DeckScreen("CONTROLS") {
     private val buttons: MutableList<Button> = ArrayList<Button>()
     private lateinit var bindings: Array<KeyMapping>
     private var editing: KeyMapping? = null
+    private var search=""
+    private var searchBox:net.minecraft.client.gui.components.EditBox?=null
     private var page = 0
     private var left = 0
     private var top = 0
@@ -26,7 +28,9 @@ class ControlsPanel(private val parent: Screen) : DeckScreen("CONTROLS") {
     private var behavior = false
 
     protected override fun init() {
-        bindings = minecraft.options.keyMappings.clone()
+        bindings = minecraft.options.keyMappings.filter {
+            Component.translatable(it.name).string.contains(search.trim(),true)
+        }.toTypedArray()
         bindings.sort()
         buttons.clear()
         panelWidth = (width * 42 / 100).coerceIn(142, 240)
@@ -35,6 +39,7 @@ class ControlsPanel(private val parent: Screen) : DeckScreen("CONTROLS") {
         val half = (panelWidth - 4) / 2
         button("Bindings", left, top, half, !behavior, { mode(false) })
         button("Behavior", left + half + 4, top, half, behavior, { mode(true) })
+        searchBox=null
         if (behavior) {
             val o = minecraft.options
             val options = ArrayList<OptionInstance<*>>(listOf(
@@ -54,6 +59,16 @@ class ControlsPanel(private val parent: Screen) : DeckScreen("CONTROLS") {
             }
             navigation(options.size)
         } else {
+            val box=addRenderableWidget(net.minecraft.client.gui.components.EditBox(font,8,top,left-16,18,Component.literal("Action name")))
+            searchBox=box
+            box.setHint(Component.literal("Search bindings"))
+            box.value=search
+            box.setResponder { query ->
+                search=query
+                page=0
+                rebuildWidgets()
+                searchBox?.let { focused=it }
+            }
             for (i in 0 until PAGE) {
                 if (first() + i >= bindings.size) break
                 val key = bindings[first() + i]
@@ -95,7 +110,7 @@ class ControlsPanel(private val parent: Screen) : DeckScreen("CONTROLS") {
         button("<", left, row(PAGE), 22, false, { turn(-1) }).active = page > 0
         button("Back", left + 26, row(PAGE), panelWidth - 52, false, this::onClose)
         button(">", left + panelWidth - 22, row(PAGE), 22, false, { turn(1) }).active = first() + PAGE < count
-        pages = (count + PAGE - 1) / PAGE
+        pages = maxOf(1,(count + PAGE - 1) / PAGE)
     }
 
     private var pages = 0
@@ -158,9 +173,9 @@ class ControlsPanel(private val parent: Screen) : DeckScreen("CONTROLS") {
             }
         }
         val key = (if (selected < 0) null else bindings[first() + selected])
-        val code = (if (key == null) "" else key.saveString())
+        val codes = if (search.isNotBlank() && !behavior) bindings.mapTo(mutableSetOf()) { it.saveString() } else setOfNotNull(key?.saveString())
         val label = (if (key == null) "Keyboard & mouse" else Component.translatable(key.name).string)
-        g.centeredText(font, font.plainSubstrByWidth(label, left - 12), cx, top + 5, theme().text)
+        if(behavior) g.centeredText(font, font.plainSubstrByWidth(label, left - 12), cx, top + 5, theme().text)
         g.centeredText(font, "${page + 1} / $pages", width - 33, 12, theme().accent)
         val scale = Math.min((left - 14) / 222f, (height - 112) / 114f)
         val plane = Matrix3x2f().translate(cx.toFloat(), cy.toFloat()).scale(scale).mul(Matrix3x2f(1f, -0.12f, 0.35f, 0.86f, 0f, 0f)).translate(-94f, -44f)
@@ -178,17 +193,17 @@ class ControlsPanel(private val parent: Screen) : DeckScreen("CONTROLS") {
                     2 + 17 * r,
                     13,
                     letter.toString(),
-                    (code == "key.keyboard." + Character.toLowerCase(letter)),
+                    (("key.keyboard." + Character.toLowerCase(letter)) in codes),
                     point
                 )
             }
         }
-        cap(g, 3, 70, 28, "CTRL", (code == "key.keyboard.left.control"), point)
-        cap(g, 33, 70, 72, "SPACE", (code == "key.keyboard.space"), point)
-        cap(g, 107, 70, 38, "SHIFT", (code == "key.keyboard.left.shift"), point)
-        cap(g, 155, 21, 14, "L", (code == "key.mouse.left"), point)
-        cap(g, 171, 21, 14, "R", (code == "key.mouse.right"), point)
-        cap(g, 155, 38, 30, "M", (code == "key.mouse.middle"), point)
+        cap(g, 3, 70, 28, "CTRL", ("key.keyboard.left.control" in codes), point)
+        cap(g, 33, 70, 72, "SPACE", ("key.keyboard.space" in codes), point)
+        cap(g, 107, 70, 38, "SHIFT", ("key.keyboard.left.shift" in codes), point)
+        cap(g, 155, 21, 14, "L", ("key.mouse.left" in codes), point)
+        cap(g, 171, 21, 14, "R", ("key.mouse.right" in codes), point)
+        cap(g, 155, 38, 30, "M", ("key.mouse.middle" in codes), point)
         g.fill(155,54,185,68,theme().hover)
         g.pose().popMatrix()
         if (selected >= 0) {

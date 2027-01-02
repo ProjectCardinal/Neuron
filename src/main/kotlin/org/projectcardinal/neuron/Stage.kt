@@ -42,6 +42,12 @@ object Stage {
     var mastery: Mastery? = null
         private set
     fun disconnect() {
+        ArrivalOverlay.reset()
+        FloorPolicy.reset()
+        Atmosphere.reset()
+        CartridgeLibrary.flush()
+        Studio.disconnect()
+        FieldJournal.clear()
         installation=InstallState(0,0,false)
         StatusOverlay.reset()
         DualSense.endLink()
@@ -59,11 +65,12 @@ object Stage {
         private set
     private var skipped = false
     private var lastAction = -10
+    internal fun rejectedPacket() { errors++ }
     var errors = 0
         private set
     var status = "Waiting for a floor"
         private set
-    val lockAllowed get() = data?.root?.int("lock") == 1
+    val lockAllowed get() = data?.root?.int("lock") == 1 && env.int("lock",1)==1
     private var lead = 0
     val filming get() = !skipped && lead == 0 && age <= (data?.camera?.lastOrNull()?.int("tick") ?: -1)
     val canSkip get() = filming && data?.skippable == true
@@ -79,7 +86,10 @@ object Stage {
     }
 
     fun register() {
+        ArrivalOverlay.register()
+        FloorPolicy.register()
         Atlas.register()
+        Studio.register()
         PayloadTypeRegistry.clientboundPlay().register(INSTALL,StreamCodec.of(
             { b,s -> b.writeBytes(s.bytes) }, { b -> Install(read(b,4)) }
         ))
@@ -115,6 +125,8 @@ object Stage {
                 return@registerGlobalReceiver
             }
             StatusOverlay.apply(level,data)
+            data.level?.let(ArrivalOverlay::level)
+            data.party?.let(FieldJournal::party)
             data.feedback?.let { DualSense.cue(it,mc) }
         }
         PayloadTypeRegistry.clientboundPlay().register(MASTERY, StreamCodec.of(
@@ -155,9 +167,14 @@ object Stage {
                 (owner === level && update.revision <= (data?.revision ?: 0))) return@registerGlobalReceiver
             val offset = update.startGameTick?.let { level.gameTime - it } ?: 0L
             if (offset < -100) { errors++; return@registerGlobalReceiver }
+            val lostLock=TargetLock.target!=null && update.root.int("lock")!=1
             reset()
+            if(lostLock) TargetLock.lost("Lock disabled")
             owner = level
             data = update
+            ArrivalOverlay.notice(update.root.str("notice"))
+            val gateway = (mc.connection as? org.projectcardinal.neuron.mixin.ServerAccess)?.neuronServer() as? Gateway
+            if (gateway != null) CartridgeLibrary.record(gateway.entry, update.root.str("floor"))
             age = offset.coerceIn(0L,Int.MAX_VALUE.toLong()).toInt()
             lead = (-offset).coerceAtLeast(0L).toInt()
             status = "Revision " + update.revision

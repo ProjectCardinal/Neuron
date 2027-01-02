@@ -33,6 +33,25 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.12.2'
 }
 
+// Each strength has a distinct post-chain identifier. Only the active waterline
+// step runs. Avoid mutating cached post-chain uniforms on the render thread.
+def waterline = tasks.register('waterline') {
+    def source=file('src/main/resources/assets/neuron/post_effect/polished.json')
+    inputs.file source
+    def target=layout.buildDirectory.dir('generated/waterline')
+    outputs.dir target
+    doLast {
+        def dir=target.get().dir('assets/neuron/post_effect').asFile
+        dir.mkdirs()
+        (1..7).each { step ->
+            def chain=new groovy.json.JsonSlurper().parse(source)
+            chain.passes[0].uniforms.Finish[0].value=step/8.0
+            new File(dir,"polished_${step}.json").text=groovy.json.JsonOutput.toJson(chain)
+        }
+    }
+}
+processResources { from(waterline) }
+
 java { toolchain.languageVersion = JavaLanguageVersion.of(25) }
 tasks.register('clientPack', Zip) {
     archiveFileName = "neuron-${project.version}.mrpack"

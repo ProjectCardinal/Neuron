@@ -4,7 +4,7 @@ import com.google.gson.JsonObject
 
 /** Server-provided geometry and ownership. Slots are stable, one-based within a stat. */
 class General private constructor(
-    val points: Int, val next: Int, val tracks: List<Track>, val accepted: Boolean?
+    val points: Int, val next: Int, val tracks: List<Track>, val accepted: Boolean?, val gear: Map<String,List<String>>
 ) {
     data class Track(val id: String, val name: String, val bonus: String, val slots: List<Slot>)
     data class Slot(val x: Int, val y: Int, val parents: List<Int>, val owned: Boolean,
@@ -64,7 +64,9 @@ class General private constructor(
             val points = data.int("points",-1)
             val next = data.int("next",-1)
             require(tracks.isNotEmpty() && points in 0..96 && next in 0..1000)
-            return General(points,next,tracks,data.get("accepted")?.asBoolean)
+            val gear=data.rows("gear",32).groupBy({ row -> row.id("track").also { require(it in ids) } },
+                { row -> row.str("item",40)+"  "+row.str("bonus",80) })
+            return General(points,next,tracks,data.get("accepted")?.asBoolean,gear)
         }
     }
 }

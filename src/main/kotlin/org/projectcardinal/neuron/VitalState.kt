@@ -9,7 +9,8 @@ internal data class VitalState(
     val cursors: Map<UUID,String>, val stunTicks:Int, val xp: Int? = null, val feedback: TriggerCue? = null
 ) {
     data class Health(val hp:Double,val max:Double) { val part get() = hp/max }
-    data class Member(val name:String,val health:Health)
+    data class Member(val name:String,val health:Health,val floor:String="",val instance:String="",
+                      val guest:Boolean=false,val leader:Boolean=false,val online:Boolean=true)
     companion object {
         const val MAX=16384
         private fun health(o:JsonObject): Health {
@@ -24,8 +25,21 @@ internal data class VitalState(
             val self=if (o.has("hp") || o.has("maxHp")) health(o) else null
             val level=if(o.has("level")) o.int("level").also { require(it in 0..999999) } else null
             val clock=if(o.has("clock")) o.int("clock").also { require(it in 0..23999) } else null
-            val party=if(o.has("party")) o.rows("party",8).map {
-                Member(it.str("name",32).also { name -> require(name.isNotBlank()) },health(it))
+            val party=if(o.has("party")) o.rows("party",8).map { m ->
+                fun flag(key:String,default:Boolean=false):Boolean {
+                    val value=m.get(key) ?: return default
+                    require(value.isJsonPrimitive && value.asJsonPrimitive.isBoolean)
+                    return value.asBoolean
+                }
+                fun label(key:String):String {
+                    val value=m.get(key) ?: return ""
+                    require(value.isJsonPrimitive && value.asJsonPrimitive.isString && value.asString.length<=32)
+                    return m.str(key).also { require(it.isNotBlank()) }
+                }
+                Member(label("name").also { require(it.isNotBlank()) },health(m),label("floor"),label("instance"),
+                    flag("guest"),flag("leader"),flag("online",true))
+            }.also { list ->
+                require(list.count { it.leader }<=1 && list.distinctBy { it.name }.size==list.size)
             } else null
             val cursors=o.rows("cursors",128).associate {
                 UUID.fromString(it.str("uuid")) to it.str("kind").also { kind ->
